@@ -27,6 +27,8 @@ details summary{cursor:pointer;font-weight:600}.h{display:flex;justify-content:s
 <input id="kg" type="password" placeholder="Clave de Gemini" autocomplete="off">
 <input id="kp" type="password" placeholder="Clave de Pollinations (opcional, dibujos más rápidos)" autocomplete="off">
 <select id="vz"><option value="Orus">Voz masculina firme</option><option value="Charon">Voz masculina grave</option><option value="Puck">Voz masculina alegre</option><option value="Kore">Voz femenina</option></select>
+<label class="toggleline"><input id="verify" type="checkbox"> Verificación extra de datos del guion (consume una llamada adicional a Gemini).</label>
+<p class="usage-note">La clave se guarda en este navegador y se envía directamente a Google desde la app. No la compartas ni publiques el archivo con tu clave guardada.</p>
 <div class="row"><button id="sv">Guardar</button></div></details>
 <div class="card"><div class="modes"><button class="mode on" data-m="cur">🧐 Curiosidad</button><button class="mode" data-m="quiz">🎮 Quiz</button><button class="mode" data-m="yt">▶️ YouTube</button></div>
 <textarea id="tema" rows="2"></textarea>
@@ -36,7 +38,18 @@ details summary{cursor:pointer;font-weight:600}.h{display:flex;justify-content:s
 <div class="card" id="out" hidden><canvas id="cv" width="1080" height="1920"></canvas>
 <div class="row" style="justify-content:center"><button class="g" id="pv">▶ Ver con voz</button><button id="rec">🎞 Grabar vídeo</button><button id="save" hidden>💾 Guardar vídeo</button></div>
 <p class="s" style="margin-top:12px">Título y hashtags</p><textarea id="post" rows="7" readonly></textarea><div class="row"><button class="g" id="cp">Copiar texto</button></div></div>
-<div class="card"><h2>Historial</h2><div id="hist" class="ideas row"></div><div class="row"><button class="g" id="hc">Borrar historial</button></div></div>
+<details class="card" id="usagePanel"><summary>📊 Consumo y cuota de IA</summary>
+ <p class="usage-note" style="margin-top:8px">Contador local de esta app. No es la cuota oficial restante de Google; los límites reales se consultan en AI Studio.</p>
+ <div class="metric-grid">
+  <div class="metric"><small>Peticiones Gemini hoy</small><b id="uToday">0</b></div>
+  <div class="metric"><small>Tokens informados hoy</small><b id="uTokens">—</b></div>
+  <div class="metric"><small>Errores 429</small><b id="u429">0</b></div>
+  <div class="metric"><small>Respuestas reutilizadas</small><b id="uCache">0</b></div>
+ </div>
+ <div id="uBreakdown"></div><p id="uAlert" class="usage-note"></p>
+ <div class="row"><button class="g" id="uRefresh">Actualizar</button><button class="g" id="uReset">Reiniciar contador local</button><a class="usage-link" href="https://aistudio.google.com/usage" target="_blank" rel="noopener">Ver cuota oficial de Google ↗</a></div>
+ </details>
+ <div class="card"><h2>Historial</h2><div id="hist" class="ideas row"></div><div class="row"><button class="g" id="hc">Borrar historial</button></div></div>
 </main><script>
 document.getElementById("hdimg").src=document.getElementById("spimg").src;setTimeout(()=>{const s=document.getElementById("splash");s.classList.add("off");setTimeout(()=>s.remove(),700)},5000);
 const $=i=>document.getElementById(i),cv=$("cv"),cx=cv.getContext("2d"),G="https://generativelanguage.googleapis.com/v1beta/models/";
@@ -48,22 +61,39 @@ const QTAGS="#quiz #historias #supervivencia #misterio #aventura #reto #curiosid
 const PH={cur:"Escribe un tema o pulsa «Sugerir ideas»…",quiz:"Escribe el inicio de una historia o pulsa «Sugerir ideas»…",yt:"Escribe el tema de un vídeo largo o pulsa «Sugerir ideas»…"};
 $("tema").placeholder=PH.cur;
 document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{MODE=b.dataset.m;document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("on",x===b));$("tema").placeholder=PH[MODE];$("ideas").replaceChildren()});
-$("kg").value=LS("dc_kg")||"";$("kp").value=LS("dc_kp")||"";$("vz").value=LS("dc_vz")||"Orus";if(!$("kg").value)$("cfg").open=true;
-$("sv").onclick=()=>{LS("dc_kg",$("kg").value.trim());LS("dc_kp",$("kp").value.trim());LS("dc_vz",$("vz").value);$("cfg").open=false;st("Claves guardadas.")};
-async function gem(model,body){const k=$("kg").value.trim();if(!k)throw Error("Falta la clave de Gemini (⚙️).");
- const r=await fetch(`${G}${model}:generateContent?key=${encodeURIComponent(k)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
- if(!r.ok){const t=await r.text();throw Error(r.status+" "+t.slice(0,140))}return r.json()}
-async function ask(prompt,temp){let err;for(const m of["gemini-2.5-flash","gemini-flash-latest"])for(let n=0;n<3;n++){try{
- const j=await gem(m,{contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:temp||.8}});
- return JSON.parse(j.candidates[0].content.parts[0].text.match(/\{[\s\S]*\}/)[0])}catch(e){err=e;if(/^(400|403)/.test(e.message))throw e;await wait(/^(429|503)/.test(e.message)?15000:2000)}}throw err}
+$("kg").value=LS("dc_kg")||"";$("kp").value=LS("dc_kp")||"";$("vz").value=LS("dc_vz")||"Orus";$("verify").checked=LS("dc_verify")==="1";if(!$("kg").value)$("cfg").open=true;
+$("sv").onclick=()=>{LS("dc_kg",$("kg").value.trim());LS("dc_kp",$("kp").value.trim());LS("dc_vz",$("vz").value);LS("dc_verify",$("verify").checked?"1":"0");$("cfg").open=false;st("Configuración guardada.")};
+let cacheHits=Number(LS("dc_cache_hits")||0);
+const localDay=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const UKEY="dc_usage_v1",AI_CACHE_PREFIX="dc_ai_cache_";
+const usageRead=()=>{try{return JSON.parse(LS(UKEY)||"{}")}catch(e){return {}}};
+function usageWrite(u){LS(UKEY,JSON.stringify(u));renderUsage()}
+function usageRecord(model,task,status,meta){const u=usageRead(),day=localDay();u.days=u.days||{};u.days[day]=u.days[day]||{requests:0,tokens:0,errors:0,quota:0,tasks:{}};const d=u.days[day];d.requests++;d.tokens+=(meta?.totalTokenCount||0);if(status!==200)d.errors++;if(status===429)d.quota++;d.tasks[task]=(d.tasks[task]||0)+1;u.total=(u.total||0)+1;u.last={at:new Date().toISOString(),model,task,status};usageWrite(u)}
+function hashKey(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+function aiCacheGet(key){try{const x=JSON.parse(LS(AI_CACHE_PREFIX+key)||"null");if(x&&Date.now()-x.at<7*864e5){cacheHits++;LS("dc_cache_hits",String(cacheHits));renderUsage();return x.value}}catch(e){}return null}
+function aiCacheSet(key,value){try{LS(AI_CACHE_PREFIX+key,JSON.stringify({at:Date.now(),value}))}catch(e){}}
+function renderUsage(){if(!$('uToday'))return;const u=usageRead(),day=localDay(),d=(u.days||{})[day]||{requests:0,tokens:0,errors:0,quota:0,tasks:{}};$('uToday').textContent=d.requests;$('uTokens').textContent=d.tokens?d.tokens.toLocaleString('es-ES'):'—';$('u429').textContent=d.quota;$('uCache').textContent=cacheHits;const names={ideas:'Ideas',script:'Guion',verification:'Verificación',voice:'Voz'};$('uBreakdown').innerHTML=Object.entries(d.tasks||{}).map(([k,v])=>`<div class="usage-row"><span>${names[k]||k}</span><b>${v}</b></div>`).join('')||'<p class="usage-note">Todavía no hay peticiones registradas hoy.</p>';$('uAlert').textContent=d.requests>=8?'Aviso: ya llevas bastantes llamadas hoy. Revisa si necesitas generar otra vez; el umbral es orientativo, no el límite de Google.':(u.last?.status===429?'Último error: Google devolvió 429. No se reintenta automáticamente para no gastar más cuota.':'')}
+async function gem(model,body,task="other"){const k=$("kg").value.trim();if(!k)throw Error("Falta la clave de Gemini (⚙️).");let r;try{r=await fetch(`${G}${model}:generateContent?key=${encodeURIComponent(k)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){usageRecord(model,task,0,null);throw Error("No se pudo conectar con Gemini: "+e.message)}
+ let raw="";try{raw=await r.text()}catch(e){}let data={};try{data=JSON.parse(raw)}catch(e){}usageRecord(model,task,r.status,data.usageMetadata);if(!r.ok){const detail=data.error?.message||raw.slice(0,180);throw Error(r.status+" "+detail)}return data}
+async function ask(prompt,temp,task="script"){const key=hashKey(task+"|"+prompt+"|"+(temp||.8)),cached=aiCacheGet(key);if(cached)return cached;
+ const model="gemini-2.5-flash";let j;try{j=await gem(model,{contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:temp||.8}},task)}catch(e){if(/^503/.test(e.message)){await wait(2500);j=await gem(model,{contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:temp||.8}},task)}else throw e}
+ const parsed=JSON.parse(j.candidates[0].content.parts[0].text.match(/\{[\s\S]*\}/)[0]);aiCacheSet(key,parsed);return parsed}
 const H0=()=>{try{return JSON.parse(LS("dc_hist")||"[]")}catch(e){return[]}};
 const TEMAS=["cuerpo humano","animales","historia","espacio","objetos cotidianos","comida","psicología","océanos","inventos","palabras e idiomas","geografía","tecnología","plantas","récords","costumbres del mundo","física cotidiana","naufragios y catástrofes","ciencia loca","mitos populares"];
-$("sug").onclick=async()=>{st("Buscando ideas…");try{const prev=[...SUG,...H0().map(e=>e.tema)].slice(-40).join(" | ")||"nada todavía";
+const FREE_IDEAS={
+ cur:["¿Qué animal puede sobrevivir congelado?","¿Por qué los flamencos son rosas?","¿Qué ocurre si no duermes durante días?","¿Cuánto aguanta un humano bajo el agua?","¿Qué objeto cotidiano esconde un peligro?","¿Por qué el espacio huele a metal?"],
+ quiz:["Tu barco queda atrapado entre icebergs","Despiertas solo en una estación polar","Una tormenta destruye tu refugio en una isla","Te pierdes en una ciudad sin electricidad","Tu avión aterriza en una isla desconocida","Un apagón te sorprende bajo tierra"],
+ yt:["Cinco lugares de la Tierra donde sobrevivir es casi imposible","Qué le ocurre al cuerpo humano en el espacio","Los animales con habilidades que parecen imposibles","Qué pasaría si desaparecieran todos los océanos","Los errores que hacen que una persona se pierda","Cómo se hunde realmente un barco gigante"]
+};
+function showIdeas(items){const b=$("ideas");b.replaceChildren();items.slice(0,6).forEach(i=>{SUG.push(i);const x=document.createElement("button");x.textContent=i;x.onclick=()=>{$("tema").value=i;b.replaceChildren()};b.append(x)})}
+$("sug").onclick=async()=>{const cacheKey="dc_ideas_"+MODE;try{const saved=JSON.parse(LS(cacheKey)||"null");if(saved&&Date.now()-saved.at<12*3600e3){showIdeas(saved.items);st("He recuperado tus ideas guardadas: no he llamado a Gemini.");return}}catch(e){}
+ st("Buscando ideas…");try{const prev=[...SUG,...H0().map(e=>e.tema)].slice(-40).join(" | ")||"nada todavía";
  const mix=[...TEMAS].sort(()=>Math.random()-.5).slice(0,5).join(", ");let p;
  if(MODE==="cur")p=`Eres el responsable creativo de Don Curioso, canal de TikTok de curiosidades en español de España. Piensa 14 ideas y devuelve solo las 6 MEJORES. Cada idea: UNA pregunta breve (máx. 8 palabras) con ¿?, que provoque un «¡no puede ser!»: respuesta sorprendente, contraintuitiva o inquietante que casi nadie sabe, y muy visual. Mezcla al menos 3 tipos: curiosidades de lo cotidiano; cultura general que todos creen saber; «¿quién ganaría?» entre animales o máquinas, explicable con datos reales; «¿qué pasaría si…?» extremos; situaciones límite o de supervivencia. Nivel buscado: «¿Qué pasa si una moneda cae de un rascacielos?», «¿Por qué los pulpos tienen tres corazones?», «¿Quién ganaría: oso polar o león?», «¿Cuánto tarda en hundirse un barco?». Prohibido lo obvio o muy visto (por qué el cielo es azul, por qué bostezamos, cuánto vive un gato) y las preguntas que se responden con un sí o un no. Temas de esta tanda: ${mix}. No repitas ni te parezcas a: ${prev}. SOLO JSON: {"ideas":["..."]}`;
  else if(MODE==="quiz")p=`Propón 6 premisas para una historia interactiva de TikTok por partes, en español de España, donde el público decide votando A, B o C en comentarios. Cada premisa: situación límite o de misterio que obliga a decidir (naufragio, montaña, espacio, casa abandonada, isla, catástrofe, aventura histórica). Máximo 10 palabras, muy visuales y con tensión, con un protagonista que es «tú». Ejemplo: «Tu barco choca contra un iceberg de madrugada». No repitas: ${prev}. SOLO JSON: {"ideas":["..."]}`;
  else p=`Propón 6 títulos de vídeos de YouTube de 4 a 7 minutos en español de España, de curiosidades y divulgación, con alto potencial de clics y de que se vean enteros. Formatos: «Top 5 cosas…», «¿Qué pasaría si…?» paso a paso, «¿Quién ganaría?» analizado con datos, casos reales y misterios explicados, errores que casi todos cometen. Cada título: máx. 12 palabras, concreto y con promesa. Temas: ${mix}. No repitas: ${prev}. SOLO JSON: {"ideas":["..."]}`;
- const r=await ask(p,1.2),b=$("ideas");b.replaceChildren();r.ideas.slice(0,6).forEach(i=>{SUG.push(i);const x=document.createElement("button");x.textContent=i;x.onclick=()=>{$("tema").value=i;b.replaceChildren()};b.append(x)});st("")}catch(e){st("No se pudieron cargar ideas: "+e.message,1)}};
+ const r=await ask(p,1.2,"ideas"),items=r.ideas.slice(0,6);LS(cacheKey,JSON.stringify({at:Date.now(),items}));showIdeas(items);st("")
+ }catch(e){if(/^429/.test(e.message)){const items=FREE_IDEAS[MODE];LS(cacheKey,JSON.stringify({at:Date.now(),items}));showIdeas(items);st("Gemini ha alcanzado su límite. Te dejo ideas de reserva sin consumir más cuota.",1)}else st("No se pudieron cargar ideas: "+e.message,1)}};
 const REG="Frases cortas, solo datos bien documentados (si dudas, usa «aproximadamente» o no lo uses), sin emojis, símbolos, siglas ni abreviaturas, números con letras, signos ¿? ¡! completos.";
 const P={cur:t=>`Eres guionista de TikTok de divulgación en español de España (canal Don Curioso). Tema: ${t}
 Guion de 110-140 palabras (menos de 55 s), 8 a 10 escenas. Cada escena debe cubrir una parte concreta de la narración y mostrar una acción o cambio visual distinto. Escena 1: gancho de menos de 12 palabras que genere curiosidad. ${REG} Última escena: invita a comentar.
@@ -88,9 +118,13 @@ async function pimg(p){const k=$("kp").value.trim(),w=MODE==="yt"?1280:1080,h=MO
  for(const u of[`https://gen.pollinations.ai/image/${q}?model=flux&width=${w}&height=${h}&nologo=true&seed=${sd}${ky}`,`https://image.pollinations.ai/prompt/${q}?model=flux&width=${w}&height=${h}&nologo=true&seed=${sd}${ky}`])
   for(let n=0;n<2;n++){try{const r=await fetch(u);if(r.ok&&(r.headers.get("content-type")||"").startsWith("image"))return await createImageBitmap(await r.blob());IMGERR="respuesta "+r.status;if(r.status!==429)break;await wait(16000)}catch(e){IMGERR="bloqueado o sin conexión";break}}
  return null}
-async function svgimg(p){const w=MODE==="yt"?1280:1080,h=MODE==="yt"?720:1920;
- const j=await ask(`Dibuja una ilustración vectorial SVG de estilo dibujo animado 2D para este vídeo: "${p}". Reglas: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">, sin texto, sin imágenes externas, sin filtros ni foreignObject; fondo con degradado vivo; un elemento principal grande, centrado y reconocible hecho con 6 a 14 formas simples (círculos, rectángulos redondeados, caminos), colores vivos y contornos oscuros gruesos; detalles secundarios pequeños alrededor. SOLO JSON: {"svg":"<svg ...>...</svg>"}`,.7);
- let sv=j.svg.replace(/<svg /,`<svg width="${w}" height="${h}" `);const im=new Image(w,h);await new Promise((ok,ko)=>{im.onload=ok;im.onerror=()=>ko(Error("svg"));im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(sv)});return im}
+async function svgimg(p){const w=MODE==="yt"?1280:1080,h=MODE==="yt"?720:1920,seed=hashKey(p),n=parseInt(seed,36)||7;
+ const ocean=/mar|barco|naufrag|iceberg|oc[eé]ano|agua|submarin|ocean|ship|sea|boat|submarine|sinking/i.test(p),space=/espacio|planeta|luna|estrella|universo|astronaut|space|planet|moon|star|universe/i.test(p),animal=/animal|tibur[oó]n|pulpo|le[oó]n|oso|serpiente|ballena|gato|perro|shark|octopus|lion|bear|snake|whale|cat|dog|wolf|eagle/i.test(p),
+ bg=ocean?'#073b70':space?'#090d38':animal?'#164d38':'#17265d',accent=['#fecb08','#ff6b35','#31d4e8','#f56cae'][n%4];
+ let subject=ocean?`<path d="M180 ${h*.57} Q${w*.5} ${h*.68} ${w-150} ${h*.55} L${w*.82} ${h*.72} Q${w*.5} ${h*.82} ${w*.18} ${h*.72}Z" fill="#e9f4ff"/><path d="M0 ${h*.72} Q${w*.2} ${h*.65} ${w*.4} ${h*.73} T${w} ${h*.72} V${h} H0Z" fill="#087bb5"/><path d="M${w*.48} ${h*.28} l${w*.17} ${h*.27} h-${w*.34}Z" fill="#d9f4ff" stroke="#fff" stroke-width="18"/>`:space?`<circle cx="${w*.5}" cy="${h*.48}" r="${w*.22}" fill="${accent}" stroke="#fff" stroke-width="18"/><ellipse cx="${w*.5}" cy="${h*.48}" rx="${w*.36}" ry="${h*.1}" fill="none" stroke="#8be9ff" stroke-width="24" transform="rotate(-22 ${w*.5} ${h*.48})"/><circle cx="${w*.35}" cy="${h*.27}" r="22" fill="#fff"/>`:animal?`<circle cx="${w*.5}" cy="${h*.47}" r="${w*.2}" fill="${accent}" stroke="#fff" stroke-width="18"/><circle cx="${w*.42}" cy="${h*.43}" r="18" fill="#10152e"/><circle cx="${w*.58}" cy="${h*.43}" r="18" fill="#10152e"/><path d="M${w*.43} ${h*.55} Q${w*.5} ${h*.62} ${w*.57} ${h*.55}" fill="none" stroke="#10152e" stroke-width="16" stroke-linecap="round"/><path d="M${w*.34} ${h*.32} l-${w*.08} -${h*.13} l${w*.17} ${h*.06} M${w*.66} ${h*.32} l${w*.08} -${h*.13} l-${w*.17} ${h*.06}" fill="${accent}" stroke="#fff" stroke-width="14"/>`:`<rect x="${w*.29}" y="${h*.3}" width="${w*.42}" height="${h*.4}" rx="48" fill="${accent}" stroke="#fff" stroke-width="18"/><circle cx="${w*.43}" cy="${h*.43}" r="16" fill="#10152e"/><circle cx="${w*.57}" cy="${h*.43}" r="16" fill="#10152e"/><path d="M${w*.42} ${h*.57} Q${w*.5} ${h*.64} ${w*.58} ${h*.57}" fill="none" stroke="#10152e" stroke-width="14" stroke-linecap="round"/>`;
+ const dots=Array.from({length:18},(_,i)=>{const x=(i*173+n*29)%w,y=(i*307+n*41)%h,r=8+(i%4)*5;return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".55"/>`}).join('');
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${bg}"/><stop offset="1" stop-color="#01020f"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w*.5}" cy="${h*.46}" r="${w*.36}" fill="${accent}" opacity=".12"/>${dots}${subject}<path d="M0 ${h*.88} Q${w*.5} ${h*.78} ${w} ${h*.88}" stroke="${accent}" stroke-width="14" fill="none" opacity=".8"/></svg>`;
+ const im=new Image(w,h);await new Promise((ok,ko)=>{im.onload=ok;im.onerror=()=>ko(Error("SVG local"));im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)});return im}
 async function sceneImg(p){
  // Cada escena intenta generar su propia imagen. Un fallo puntual no desactiva
  // Pollinations para todas las escenas siguientes.
@@ -98,16 +132,19 @@ async function sceneImg(p){
  if(!im){FB++;try{im=await svgimg(p)}catch(e){im=null}}
  return im
 }
-async function voz(text){const body={contents:[{parts:[{text:"Léelo en español de España, con tono enérgico, cercano e intrigante de divulgador, a ritmo ágil y con pausas breves entre frases:\n"+text}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$("vz").value}}}}};
- let err;for(const m of["gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts"])for(let n=0;n<2;n++){try{const j=await gem(m,body),p=j.candidates[0].content.parts.find(x=>x.inlineData).inlineData;
-  const bin=atob(p.data),n16=bin.length>>1,buf=AC.createBuffer(1,n16,24000),ch=buf.getChannelData(0);
-  for(let i=0;i<n16;i++){let v=bin.charCodeAt(2*i)|bin.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;ch[i]=v/32768}return buf}catch(e){err=e;await wait(/^429/.test(e.message)?20000:2000)}}
- throw Error("La voz gratuita no está disponible ahora (quizá límite diario). "+err.message.slice(0,100))}
+function audioDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open("don-curioso-audio",1);q.onupgradeneeded=()=>q.result.createObjectStore("voices");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
+async function voiceGet(key){try{const db=await audioDb();return await new Promise((resolve,reject)=>{const q=db.transaction("voices").objectStore("voices").get(key);q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error)})}catch(e){return null}}
+async function voiceSet(key,value){try{const db=await audioDb();await new Promise((resolve,reject)=>{const q=db.transaction("voices","readwrite").objectStore("voices").put(value,key);q.onsuccess=resolve;q.onerror=()=>reject(q.error)})}catch(e){}}
+async function voz(text){const voice=$("vz").value,key=hashKey(voice+"|"+text),saved=await voiceGet(key);if(saved){cacheHits++;LS("dc_cache_hits",String(cacheHits));renderUsage();const b=AC.createBuffer(1,saved.samples.length,saved.sampleRate);b.copyToChannel(new Float32Array(saved.samples),0);return b}
+ const body={contents:[{parts:[{text:"Léelo en español de España, con tono enérgico, cercano e intrigante de divulgador, a ritmo ágil y con pausas breves entre frases:\n"+text}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}};
+ let j;try{j=await gem("gemini-2.5-flash-preview-tts",body,"voice")}catch(e){if(/^503/.test(e.message)){await wait(2500);j=await gem("gemini-2.5-flash-preview-tts",body,"voice")}else throw Error("No se ha podido generar la voz: "+e.message)}
+ const part=j.candidates?.[0]?.content?.parts?.find(x=>x.inlineData)?.inlineData;if(!part)throw Error("Gemini no ha devuelto audio.");const bin=atob(part.data),n16=bin.length>>1,buf=AC.createBuffer(1,n16,24000),ch=buf.getChannelData(0);
+ for(let i=0;i<n16;i++){let v=bin.charCodeAt(2*i)|bin.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;ch[i]=v/32768}await voiceSet(key,{samples:ch.slice(),sampleRate:24000});return buf}
 async function run(prev,ch){if(busy)return;const tema=prev?prev.tema:$("tema").value.trim();if(!tema&&MODE!=="quiz"){st("Escribe un tema primero.",1);return}
  AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();busy=true;$("gen").disabled=true;$("out").hidden=true;$("cont").hidden=true;blob=null;$("save").hidden=true;
  const yt=MODE==="yt";W=yt?1920:1080;H=yt?1080:1920;cv.width=W;cv.height=H;cv.className=yt?"h":"";
- try{st("1/4 · Escribiendo el guion…");const d=await ask(MODE==="quiz"?P.quiz(tema,prev,ch):P[MODE](tema),.9);d.parte=prev?prev.parte+1:1;
-  if(MODE!=="quiz"){st("2/4 · Verificando los datos…");try{const v=await ask(`Eres un verificador de datos riguroso. Revisa cada afirmación factual de este guion (cifras, fechas, récords, explicaciones). Mantén lo bien documentado; si algo es dudoso, exagerado o un mito, sustitúyelo por una formulación correcta y prudente o elimínalo. No añadas datos nuevos y conserva el JSON exacto, incluidos los capítulos.\n${JSON.stringify(d)}`);if(v.escenas&&v.escenas.length===d.escenas.length)d.escenas=v.escenas}catch(e){}}
+ try{st("1/4 · Escribiendo el guion…");const d=await ask(MODE==="quiz"?P.quiz(tema,prev,ch):P[MODE](tema),.7,"script");d.parte=prev?prev.parte+1:1;
+  if(MODE!=="quiz"&&$("verify").checked){st("2/4 · Verificando los datos (llamada adicional)…");const v=await ask(`Eres un verificador de datos riguroso. Revisa cada afirmación factual de este guion (cifras, fechas, récords, explicaciones). Mantén lo bien documentado; si algo es dudoso, exagerado o un mito, sustitúyelo por una formulación correcta y prudente o elimínalo. No añadas datos nuevos y conserva el JSON exacto, incluidos los capítulos.\n${JSON.stringify(d)}`,.5,"verification");if(v.escenas&&v.escenas.length===d.escenas.length)d.escenas=v.escenas}
   DOWN=false;FB=0;IMGERR="";const E=d.escenas;for(let i=0;i<E.length;i++){st(`3/4 · Creando imagen y movimiento ${i+1}/${E.length}…`);if(i&&!$("kp").value.trim())await wait(3500);E[i].im=await sceneImg(E[i].imagen)}
   st("4/4 · Poniendo la voz…");const buf=await voz(E.map(e=>e.texto).join("\n"));
   build(d,buf);let post;const N=d.parte;
@@ -183,5 +220,7 @@ function rH(){const b=$("hist");b.replaceChildren();const h=H0();if(!h.length){c
   x.onclick=()=>{MODE=e.modo||"cur";document.querySelectorAll(".mode").forEach(m=>m.classList.toggle("on",m.dataset.m===MODE));$("tema").value=e.tema;$("post").value=e.post;$("out").hidden=false;$("ideas").replaceChildren();
    if(e.modo==="quiz")showCont(e);else $("cont").hidden=true;if(!S){cv.style.display="none";$("pv").hidden=$("rec").hidden=true}st("Texto del post recuperado. Pulsa «Generar vídeo» para rehacerlo.");$("out").scrollIntoView({behavior:"smooth"})};b.append(x)})}
 $("hc").onclick=()=>{if($("hc").dataset.o){LS("dc_hist","[]");rH();$("hc").textContent="Borrar historial";delete $("hc").dataset.o}else{$("hc").dataset.o=1;$("hc").textContent="¿Seguro? Pulsa otra vez";setTimeout(()=>{$("hc").textContent="Borrar historial";delete $("hc").dataset.o},3000)}};
-rH();
+rH();renderUsage();
+$("uRefresh").onclick=renderUsage;
+$("uReset").onclick=()=>{if(confirm("¿Reiniciar el contador local? No cambia ni recupera la cuota de Google.")){LS(UKEY,"{}");cacheHits=0;LS("dc_cache_hits","0");renderUsage()}};
 </script></body></html>
