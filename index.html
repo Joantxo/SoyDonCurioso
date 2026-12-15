@@ -127,13 +127,13 @@ async function pimg(p){
       body:JSON.stringify({
         prompt:p,
         params:{width,height,steps:10,n:1,cfg_scale:5},
-        nsfw:false,censor_nsfw:true,slow_workers:true,extra_slow_workers:true,
+        nsfw:false,censor_nsfw:true,slow_workers:true,extra_slow_workers:false,
         allow_downgrade:true,r2:false,shared:false
       })
     });
     const submitted=await submit.json().catch(()=>({}));
     if(!submit.ok||!submitted.id){IMGERR="AI Horde: "+(submitted.message||("HTTP "+submit.status));return null}
-    const requestId=submitted.id,deadline=Date.now()+240000;
+    const requestId=submitted.id,deadline=Date.now()+60000;
     let status=null;
     // La cola comunitaria puede tardar; consultar cada 3 segundos hasta 4 minutos.
     while(Date.now()<deadline){
@@ -195,7 +195,16 @@ async function run(prev,ch){if(busy)return;const tema=prev?prev.tema:$("tema").v
  const yt=MODE==="yt";W=yt?1920:1080;H=yt?1080:1920;cv.width=W;cv.height=H;cv.className=yt?"h":"";
  try{st("1/4 · Escribiendo el guion…");const d=await ask(MODE==="quiz"?P.quiz(tema,prev,ch):P[MODE](tema),.7,"script");d.parte=prev?prev.parte+1:1;
   if(MODE!=="quiz"&&false){st("2/4 · Verificando los datos (llamada adicional)…");const v=await ask(`Eres un verificador de datos riguroso. Revisa cada afirmación factual de este guion (cifras, fechas, récords, explicaciones). Mantén lo bien documentado; si algo es dudoso, exagerado o un mito, sustitúyelo por una formulación correcta y prudente o elimínalo. No añadas datos nuevos y conserva el JSON exacto, incluidos los capítulos.\n${JSON.stringify(d)}`,.5,"verification");if(v.escenas&&v.escenas.length===d.escenas.length)d.escenas=v.escenas}
-  DOWN=false;FB=0;IMGERR="";const E=d.escenas;for(let i=0;i<E.length;i++){st(`3/4 · Creando imagen y movimiento ${i+1}/${E.length}…`);if(i)await wait(1200);E[i].im=await sceneImg(imgPrompt(d,E[i]))}
+  DOWN=false;FB=0;IMGERR="";const E=d.escenas;
+   // AI Horde es comunitario y lento: generar una imagen nueva cada 5 escenas.
+   // Las escenas intermedias reutilizan la imagen, pero mantienen su propio movimiento,
+   // rótulos y ritmo de montaje. Así se reducen drásticamente las peticiones y la espera.
+   const imageEvery=5;let lastImage=null;
+   for(let i=0;i<E.length;i++){
+     if(i%imageEvery===0){st(`3/4 · Generando imagen ${Math.floor(i/imageEvery)+1}/${Math.ceil(E.length/imageEvery)}…`);lastImage=await sceneImg(imgPrompt(d,E[i]));}
+     else st(`3/4 · Montando escena ${i+1}/${E.length}…`);
+     E[i].im=lastImage;
+   }
   st("4/4 · Poniendo la voz…");const buf=await voz(E.map(e=>e.texto).join("\n"));
   build(d,buf);let post;const N=d.parte;
   if(MODE==="yt"){const f=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");post=`TÍTULO:\n${d.titulo}\n\nDESCRIPCIÓN:\n${d.descripcion}\n\nCAPÍTULOS:\n${E.filter(e=>e.capitulo).map(e=>f(e.start)+" "+e.capitulo).join("\n")}\n\nMINIATURA:\n${d.miniatura}\n\n${d.hashtags.slice(0,3).join(" ")}`}
