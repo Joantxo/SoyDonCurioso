@@ -88,24 +88,27 @@ $("sug").onclick=async()=>{const cacheKey="dc_ideas_"+MODE;try{const saved=JSON.
  const r=await ask(p,1.2,"ideas"),items=r.ideas.slice(0,6);LS(cacheKey,JSON.stringify({at:Date.now(),items}));showIdeas(items);st("")
  }catch(e){if(/^429/.test(e.message)){const items=FREE_IDEAS[MODE];LS(cacheKey,JSON.stringify({at:Date.now(),items}));showIdeas(items);st("Gemini ha alcanzado su límite. Te dejo ideas de reserva sin consumir más cuota.",1)}else st("No se pudieron cargar ideas: "+e.message,1)}};
 const REG="Frases cortas, solo datos bien documentados (si dudas, usa «aproximadamente» o no lo uses), sin emojis, símbolos, siglas ni abreviaturas, números con letras, signos ¿? ¡! completos. No uses comillas dobles dentro de los textos: si hay que citar algo, usa «».";
+const IR='"imagen" es un prompt en inglés de 25 a 40 palabras que ilustre LITERALMENTE lo que dice la frase de esa escena: sujeto concreto, acción y lugar, nada abstracto ni genérico. "clave" son 1 a 3 palabras en español con el dato o concepto clave de la escena, para mostrar en pantalla. "sujeto" (campo global) son 2 a 4 palabras en inglés con el objeto o personaje central de todo el vídeo, que debe aparecer en cada imagen cuando tenga sentido.';
 const P={cur:t=>`Eres guionista de TikTok de divulgación en español de España (canal Don Curioso). Tema: ${t}
-Guion de 110-140 palabras (menos de 55 s), 8 a 10 escenas. Cada escena debe cubrir una parte concreta de la narración y mostrar una acción o cambio visual distinto. Escena 1: gancho de menos de 12 palabras que genere curiosidad. ${REG} Última escena: invita a comentar.
-Cada escena: "texto" e "imagen" (prompt en inglés: 2D cartoon illustration, vibrant colors, vertical, one main subject, no text, same style in every scene).
+Guion de 110-140 palabras (menos de 55 s), 12 a 14 escenas de unos 3 a 4 segundos cada una. Cada escena cubre una sola idea de la narración (una frase corta o media frase) y muestra una acción o cambio visual distinto. Escena 1: gancho de menos de 12 palabras que genere curiosidad. ${REG} Última escena: invita a comentar.
+Cada escena: "texto", "imagen" y "clave". ${IR}
 También "titulo" (gancho de máx. 28 caracteres), "descripcion" (máx. 150 caracteres, termina con una pregunta) y "hashtags": EXACTAMENTE 5 elegidos SOLO de esta lista, sin inventar: ${TAGS}. Incluye siempre #curiosidades y #sabiasque.
-SOLO JSON: {"titulo":"","escenas":[{"texto":"","imagen":""}],"descripcion":"","hashtags":[]}`,
+SOLO JSON: {"titulo":"","sujeto":"","escenas":[{"texto":"","imagen":"","clave":""}],"descripcion":"","hashtags":[]}`,
 quiz:(t,prev,ch)=>`Eres guionista de historias interactivas para TikTok del canal Don Curioso, en español de España. El público decide votando A, B o C en comentarios.
 HISTORIA: ${t||"Inventa una premisa de supervivencia muy visual y con tensión."}
 ${prev?`RESUMEN HASTA AHORA: ${prev.resumen}\nOPCIÓN GANADORA EN COMENTARIOS: ${ch}\nEsta es la parte ${prev.parte+1}: empieza con un recordatorio de una frase («En la parte anterior… y elegisteis…») y muestra las consecuencias reales y lógicas de esa elección.`:"Esta es la parte 1: presenta al protagonista (el espectador, «tú») y la situación, con un gancho fuerte en la primera frase."}
-Narración de 100-125 palabras (35-45 s), 8 a 10 escenas, tensión creciente y realista; los datos deben ser correctos. ${REG}
+Narración de 100-125 palabras (35-45 s), 10 a 12 escenas, tensión creciente y realista; los datos deben ser correctos. ${REG}
 Termina SIEMPRE en un momento crítico con UNA decisión: la última escena pregunta qué haces, lee las opciones «A, ...; B, ...; C, ...» y dice «Comenta A, B o C: la más votada decide la siguiente parte».
-Cada escena: "texto" e "imagen" (prompt en inglés: 2D cartoon illustration, vibrant colors, vertical, same protagonist and style in every scene, no text).
+Cada escena: "texto", "imagen" y "clave". ${IR} El protagonista (el espectador, «tú») debe ser el mismo personaje en todas las escenas.
 También: "titulo" (máx. 28 caracteres), "pregunta" (máx. 10 palabras), "opciones" (3, máx. 5 palabras cada una, plausibles y que generen debate), "resumen" (de toda la historia hasta aquí, máx. 80 palabras), "descripcion" (máx. 150 caracteres: «Parte N» + pide comentar A, B o C) y "hashtags": EXACTAMENTE 5 SOLO de: ${QTAGS}; incluye #quiz y #historias.
-SOLO JSON: {"titulo":"","escenas":[{"texto":"","imagen":""}],"pregunta":"","opciones":["","",""],"resumen":"","descripcion":"","hashtags":[]}`,
+SOLO JSON: {"titulo":"","sujeto":"","escenas":[{"texto":"","imagen":"","clave":""}],"pregunta":"","opciones":["","",""],"resumen":"","descripcion":"","hashtags":[]}`,
 yt:t=>`Eres guionista experto en YouTube de divulgación en español de España. Tema: ${t}
-Vídeo HORIZONTAL de 4 a 6 minutos con voz de texto a voz, pensado para retención: gancho de 15 segundos con promesa concreta (sin saludo largo); cuerpo en 4 a 6 bloques con mini-gancho al inicio de cada uno, ejemplos concretos y un giro a mitad; cierre con resumen breve y una pregunta para comentarios. 650 a 850 palabras en total repartidas en 18 a 22 escenas (unas 35-45 palabras cada una), para que la pantalla cambie con frecuencia y nunca quede una imagen demasiado tiempo. ${REG}
-Cada escena: "texto", "imagen" (prompt en inglés: high-quality 2D animated-cartoon documentary film frame, vibrant cinematic colors, horizontal 16:9 composition, expressive subjects, clear physical action, detailed environment, dynamic camera angle, foreground and background depth, one distinct visual moment, no text, no lettering, consistent art direction) y "capitulo" (nombre corto del bloque si la escena inicia un bloque nuevo; si no, cadena vacía; la primera escena siempre lo lleva).
+Vídeo HORIZONTAL de 4 a 6 minutos con voz de texto a voz, pensado para retención: gancho de 15 segundos con promesa concreta (sin saludo largo); cuerpo en 4 a 6 bloques con mini-gancho al inicio de cada uno, ejemplos concretos y un giro a mitad; cierre con resumen breve y una pregunta para comentarios. 650 a 850 palabras en total repartidas en 22 a 26 escenas (unas 30 palabras cada una), para que la pantalla cambie con frecuencia y nunca quede una imagen demasiado tiempo. ${REG}
+Cada escena: "texto", "imagen", "clave" y "capitulo" (nombre corto del bloque si la escena inicia un bloque nuevo; si no, cadena vacía; la primera escena siempre lo lleva). ${IR}
 También: "titulo" (máx. 70 caracteres, palabra clave al inicio, que genere curiosidad sin mentir), "descripcion" (2 líneas con palabras clave y la promesa, más una pregunta final), "miniatura" (texto de máx. 3 palabras en mayúsculas + descripción de la imagen, un elemento principal y colores contrastados) y "hashtags": EXACTAMENTE 3 elegidos SOLO de: ${TAGS}.
-SOLO JSON: {"titulo":"","escenas":[{"texto":"","imagen":"","capitulo":""}],"descripcion":"","miniatura":"","hashtags":[]}`};
+SOLO JSON: {"titulo":"","sujeto":"","escenas":[{"texto":"","imagen":"","clave":"","capitulo":""}],"descripcion":"","miniatura":"","hashtags":[]}`};
+const STY={cur:"2D cartoon illustration, vibrant colors, bold outlines, vertical 9:16 composition, no text, no letters",quiz:"2D cartoon illustration, vibrant colors, bold outlines, vertical 9:16 composition, no text, no letters",yt:"2D cartoon illustration, vibrant colors, bold outlines, horizontal 16:9 composition, no text, no letters"};
+const imgPrompt=(d,e)=>`${e.imagen}. Main subject: ${d.sujeto||""}. Style: ${STY[MODE]}`.slice(0,650);
 let IMGERR="",DOWN=false,FB=0;
 async function pimg(p){const k=$("kp").value.trim(),w=MODE==="yt"?1280:1080,h=MODE==="yt"?720:1920,q=encodeURIComponent(p),sd=Math.random()*1e5|0,ky=k?"&key="+encodeURIComponent(k):"";
  for(const u of[`https://gen.pollinations.ai/image/${q}?model=flux&width=${w}&height=${h}&nologo=true&seed=${sd}${ky}`,`https://image.pollinations.ai/prompt/${q}?model=flux&width=${w}&height=${h}&nologo=true&seed=${sd}${ky}`])
@@ -138,7 +141,7 @@ async function run(prev,ch){if(busy)return;const tema=prev?prev.tema:$("tema").v
  const yt=MODE==="yt";W=yt?1920:1080;H=yt?1080:1920;cv.width=W;cv.height=H;cv.className=yt?"h":"";
  try{st("1/4 · Escribiendo el guion…");const d=await ask(MODE==="quiz"?P.quiz(tema,prev,ch):P[MODE](tema),.7,"script");d.parte=prev?prev.parte+1:1;
   if(MODE!=="quiz"&&false){st("2/4 · Verificando los datos (llamada adicional)…");const v=await ask(`Eres un verificador de datos riguroso. Revisa cada afirmación factual de este guion (cifras, fechas, récords, explicaciones). Mantén lo bien documentado; si algo es dudoso, exagerado o un mito, sustitúyelo por una formulación correcta y prudente o elimínalo. No añadas datos nuevos y conserva el JSON exacto, incluidos los capítulos.\n${JSON.stringify(d)}`,.5,"verification");if(v.escenas&&v.escenas.length===d.escenas.length)d.escenas=v.escenas}
-  DOWN=false;FB=0;IMGERR="";const E=d.escenas;for(let i=0;i<E.length;i++){st(`3/4 · Creando imagen y movimiento ${i+1}/${E.length}…`);if(i&&!$("kp").value.trim())await wait(3500);E[i].im=await sceneImg(E[i].imagen)}
+  DOWN=false;FB=0;IMGERR="";const E=d.escenas;for(let i=0;i<E.length;i++){st(`3/4 · Creando imagen y movimiento ${i+1}/${E.length}…`);if(i&&!$("kp").value.trim())await wait(3500);E[i].im=await sceneImg(imgPrompt(d,E[i]))}
   st("4/4 · Poniendo la voz…");const buf=await voz(E.map(e=>e.texto).join("\n"));
   build(d,buf);let post;const N=d.parte;
   if(MODE==="yt"){const f=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");post=`TÍTULO:\n${d.titulo}\n\nDESCRIPCIÓN:\n${d.descripcion}\n\nCAPÍTULOS:\n${E.filter(e=>e.capitulo).map(e=>f(e.start)+" "+e.capitulo).join("\n")}\n\nMINIATURA:\n${d.miniatura}\n\n${d.hashtags.slice(0,3).join(" ")}`}
@@ -159,30 +162,19 @@ function build(d,buf){const E=d.escenas,hold=MODE==="quiz"?5.5:.5,V=speech(buf),
  const WT=all.reduce((a,w)=>a+w.wt,0);let c=0;all.forEach(w=>{const a=real(c/WT*T);c+=w.wt;const b=real(c/WT*T);w.a=a;w.b=Math.max(b,a+.12);S.words.push({w:w.x.toUpperCase(),a:a+.08,b:Math.min(w.b,a+.7)+.08})});
  E.forEach((e,i)=>{const f=all.find(w=>w.si===i);e.start=i?Math.max(0,f.a-.05):0});E.forEach((e,i)=>{e.dur=(i<E.length-1?E[i+1].start:S.total)-e.start});}
 function wrap(t,max,f){cx.font=f;const ws=t.split(" "),ls=[];let l="";ws.forEach(w=>{if(cx.measureText(l+" "+w).width>max&&l){ls.push(l);l=w}else l=l?l+" "+w:w});ls.push(l);return ls}
-function frm(e,i,t,al){
- const p=Math.min(1,Math.max(0,(t-e.start)/Math.max(.01,e.dur)));
- // Movimiento de cámara tipo Ken Burns: zoom continuo, paneo suave y deriva vertical.
- const phase=(i%4),z=1.08+.16*p;
- const panX=Math.sin(p*Math.PI*1.35+phase*1.7)*W*.045;
- const panY=Math.cos(p*Math.PI*1.1+phase)*H*.025;
+const MOVES=[[1.04,1.26,0,0],[1.26,1.04,0,0],[1.16,1.16,-1,0],[1.16,1.16,1,0],[1.12,1.24,0,-1],[1.24,1.12,0,1]];
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+function frm(e,i,t,al){const p=ease(Math.min(1,Math.max(0,(t-e.start)/Math.max(.01,e.dur)))),m=MOVES[i%6],z=m[0]+(m[1]-m[0])*p+Math.max(0,.06*(1-(t-e.start)/.25)),px=m[2]*(p-.5)*W*.07,py=m[3]*(p-.5)*H*.05;
  cx.save();cx.globalAlpha=al;
- if(e.im){
-  const iw=e.im.width||W,ih=e.im.height||H,k=Math.max(W/iw,H/ih)*z,w=iw*k,h=ih*k;
-  cx.drawImage(e.im,(W-w)/2+panX,(H-h)/2+panY,w,h);
- }else{
-  const g=cx.createLinearGradient(0,0,W,H);g.addColorStop(0,"#02419e");g.addColorStop(1,"#01020f");cx.fillStyle=g;cx.fillRect(0,0,W,H);
- }
- // Barrido de luz sutil para que incluso los planos ilustrados tengan vida.
- const lx=((p*.9+phase*.23)%1)*W;
- const glow=cx.createRadialGradient(lx,H*.38,10,lx,H*.38,W*.55);
- glow.addColorStop(0,"rgba(254,203,8,.12)");glow.addColorStop(1,"rgba(254,203,8,0)");
- cx.fillStyle=glow;cx.fillRect(0,0,W,H);
- cx.restore();
-}
+ if(e.im){const iw=e.im.width||W,ih=e.im.height||H,k=Math.max(W/iw,H/ih)*z,w=iw*k,h=ih*k;cx.drawImage(e.im,(W-w)/2+px,(H-h)/2+py,w,h)}
+ else{const g=cx.createLinearGradient(0,0,W,H);g.addColorStop(0,"#02419e");g.addColorStop(1,"#01020f");cx.fillStyle=g;cx.fillRect(0,0,W,H)}
+ const lx=((p*.9+(i%4)*.23)%1)*W,g2=cx.createRadialGradient(lx,H*.38,10,lx,H*.38,W*.7);g2.addColorStop(0,"rgba(255,226,120,.16)");g2.addColorStop(1,"rgba(255,226,120,0)");cx.fillStyle=g2;cx.fillRect(0,0,W,H);cx.restore()}
 function draw(t){const i=Math.max(0,S.E.findLastIndex(e=>e.start<=t)),e=S.E[i],yt=MODE==="yt";
  if(i>0&&t-e.start<.55){frm(S.E[i-1],i-1,t,1);frm(e,i,t,(t-e.start)/.55)}else frm(e,i,t,1);
  for(let k=0;k<14;k++){const x=(k*397+t*(18+k*3))%W,y=((k*613-t*(38+k*5))%H+H)%H;cx.fillStyle=`rgba(254,203,8,${.3+.3*Math.sin(t*3+k)})`;cx.beginPath();cx.arc(x,y,2+(k%4)*1.6,0,7);cx.fill()}
  cx.textAlign="center";cx.textBaseline="middle";
+ if(e.clave&&t<S.end){const q=Math.min(1,(t-e.start)/.4),o=1-Math.pow(1-q,3),fz=yt?52:62,yy=(yt?H*.13:H*.31)+(1-o)*40,tx=String(e.clave).toUpperCase().slice(0,24);cx.save();cx.globalAlpha=o;cx.font=`900 ${fz}px system-ui,sans-serif`;
+  const tw=cx.measureText(tx).width+90;cx.translate(W/2,yy);cx.scale(.75+.25*o,.75+.25*o);cx.fillStyle="#01020f";cx.strokeStyle="#fecb08";cx.lineWidth=6;cx.beginPath();cx.roundRect(-tw/2,-fz*.85,tw,fz*1.7,fz*.85);cx.fill();cx.stroke();cx.fillStyle="#fecb08";cx.fillText(tx,0,4);cx.restore()}
  if(t<3&&!yt){const a=Math.min(1,t*4,(3-t)*4);cx.globalAlpha=a;cx.fillStyle="#01020f";cx.strokeStyle="#fecb08";cx.lineWidth=6;cx.beginPath();cx.roundRect(60,170,W-120,160,30);cx.fill();cx.stroke();cx.fillStyle="#fecb08";cx.font="900 64px system-ui,sans-serif";cx.fillText(S.titulo.slice(0,30),W/2,252);cx.globalAlpha=1}
  const n=yt?4:3,fs=yt?64:88,y=yt?H*.84:H*.7,ci=S.words.findLastIndex(w=>w.a<=t);
  if(ci>=0&&t<S.end+.2){const g0=ci-ci%n,grp=S.words.slice(g0,g0+n),pop=Math.min(1,(t-grp[0].a)/.12),sc0=.92+.08*pop;cx.save();cx.translate(W/2,y);cx.scale(sc0,sc0);cx.translate(-W/2,-y);cx.font=`900 ${fs}px system-ui,sans-serif`;
