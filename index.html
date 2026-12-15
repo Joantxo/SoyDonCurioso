@@ -27,7 +27,6 @@ details summary{cursor:pointer;font-weight:600}.h{display:flex;justify-content:s
 <input id="kg" type="password" placeholder="Clave de Gemini" autocomplete="off">
 <input id="kp" type="password" placeholder="Clave de Pollinations (opcional, dibujos más rápidos)" autocomplete="off">
 <select id="vz"><option value="Orus">Voz masculina firme</option><option value="Charon">Voz masculina grave</option><option value="Puck">Voz masculina alegre</option><option value="Kore">Voz femenina</option></select>
-<label class="toggleline"><input id="verify" type="checkbox"> Verificación extra de datos del guion (consume una llamada adicional a Gemini).</label>
 <p class="usage-note">La clave se guarda en este navegador y se envía directamente a Google desde la app. No la compartas ni publiques el archivo con tu clave guardada.</p>
 <div class="row"><button id="sv">Guardar</button></div></details>
 <div class="card"><div class="modes"><button class="mode on" data-m="cur">🧐 Curiosidad</button><button class="mode" data-m="quiz">🎮 Quiz</button><button class="mode" data-m="yt">▶️ YouTube</button></div>
@@ -38,17 +37,6 @@ details summary{cursor:pointer;font-weight:600}.h{display:flex;justify-content:s
 <div class="card" id="out" hidden><canvas id="cv" width="1080" height="1920"></canvas>
 <div class="row" style="justify-content:center"><button class="g" id="pv">▶ Ver con voz</button><button id="rec">🎞 Grabar vídeo</button><button id="save" hidden>💾 Guardar vídeo</button></div>
 <p class="s" style="margin-top:12px">Título y hashtags</p><textarea id="post" rows="7" readonly></textarea><div class="row"><button class="g" id="cp">Copiar texto</button></div></div>
-<details class="card" id="usagePanel"><summary>📊 Consumo y cuota de IA</summary>
- <p class="usage-note" style="margin-top:8px">Contador local de esta app. No es la cuota oficial restante de Google; los límites reales se consultan en AI Studio.</p>
- <div class="metric-grid">
-  <div class="metric"><small>Peticiones Gemini hoy</small><b id="uToday">0</b></div>
-  <div class="metric"><small>Tokens informados hoy</small><b id="uTokens">—</b></div>
-  <div class="metric"><small>Errores 429</small><b id="u429">0</b></div>
-  <div class="metric"><small>Respuestas reutilizadas</small><b id="uCache">0</b></div>
- </div>
- <div id="uBreakdown"></div><p id="uAlert" class="usage-note"></p>
- <div class="row"><button class="g" id="uRefresh">Actualizar</button><button class="g" id="uReset">Reiniciar contador local</button><a class="usage-link" href="https://aistudio.google.com/usage" target="_blank" rel="noopener">Ver cuota oficial de Google ↗</a></div>
- </details>
  <div class="card"><h2>Historial</h2><div id="hist" class="ideas row"></div><div class="row"><button class="g" id="hc">Borrar historial</button></div></div>
 </main><script>
 document.getElementById("hdimg").src=document.getElementById("spimg").src;setTimeout(()=>{const s=document.getElementById("splash");s.classList.add("off");setTimeout(()=>s.remove(),700)},5000);
@@ -61,22 +49,21 @@ const QTAGS="#quiz #historias #supervivencia #misterio #aventura #reto #curiosid
 const PH={cur:"Escribe un tema o pulsa «Sugerir ideas»…",quiz:"Escribe el inicio de una historia o pulsa «Sugerir ideas»…",yt:"Escribe el tema de un vídeo largo o pulsa «Sugerir ideas»…"};
 $("tema").placeholder=PH.cur;
 document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{MODE=b.dataset.m;document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("on",x===b));$("tema").placeholder=PH[MODE];$("ideas").replaceChildren()});
-$("kg").value=LS("dc_kg")||"";$("kp").value=LS("dc_kp")||"";$("vz").value=LS("dc_vz")||"Orus";$("verify").checked=LS("dc_verify")==="1";if(!$("kg").value)$("cfg").open=true;
-$("sv").onclick=()=>{LS("dc_kg",$("kg").value.trim());LS("dc_kp",$("kp").value.trim());LS("dc_vz",$("vz").value);LS("dc_verify",$("verify").checked?"1":"0");$("cfg").open=false;st("Configuración guardada.")};
-let cacheHits=Number(LS("dc_cache_hits")||0);
-const localDay=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-const UKEY="dc_usage_v1",AI_CACHE_PREFIX="dc_ai_cache_";
-const usageRead=()=>{try{return JSON.parse(LS(UKEY)||"{}")}catch(e){return {}}};
-function usageWrite(u){LS(UKEY,JSON.stringify(u));renderUsage()}
-function usageRecord(model,task,status,meta){const u=usageRead(),day=localDay();u.days=u.days||{};u.days[day]=u.days[day]||{requests:0,tokens:0,errors:0,quota:0,tasks:{}};const d=u.days[day];d.requests++;d.tokens+=(meta?.totalTokenCount||0);if(status!==200)d.errors++;if(status===429)d.quota++;d.tasks[task]=(d.tasks[task]||0)+1;u.total=(u.total||0)+1;u.last={at:new Date().toISOString(),model,task,status};usageWrite(u)}
+$("kg").value=LS("dc_kg")||"";$("kp").value=LS("dc_kp")||"";$("vz").value=LS("dc_vz")||"Orus";if(!$("kg").value)$("cfg").open=true;
+$("sv").onclick=()=>{LS("dc_kg",$("kg").value.trim());LS("dc_kp",$("kp").value.trim());LS("dc_vz",$("vz").value);$("cfg").open=false;st("Configuración guardada.")};
+try{localStorage.removeItem("dc_usage_v1");localStorage.removeItem("dc_cache_hits")}catch(e){}
+const AI_CACHE_PREFIX="dc_ai_cache_";
 function hashKey(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
-function aiCacheGet(key){try{const x=JSON.parse(LS(AI_CACHE_PREFIX+key)||"null");if(x&&Date.now()-x.at<7*864e5){cacheHits++;LS("dc_cache_hits",String(cacheHits));renderUsage();return x.value}}catch(e){}return null}
+function aiCacheGet(key){try{const x=JSON.parse(LS(AI_CACHE_PREFIX+key)||"null");if(x&&Date.now()-x.at<7*864e5)return x.value}catch(e){}return null}
 function aiCacheSet(key,value){try{LS(AI_CACHE_PREFIX+key,JSON.stringify({at:Date.now(),value}))}catch(e){}}
-function renderUsage(){if(!$('uToday'))return;const u=usageRead(),day=localDay(),d=(u.days||{})[day]||{requests:0,tokens:0,errors:0,quota:0,tasks:{}};$('uToday').textContent=d.requests;$('uTokens').textContent=d.tokens?d.tokens.toLocaleString('es-ES'):'—';$('u429').textContent=d.quota;$('uCache').textContent=cacheHits;const names={ideas:'Ideas',script:'Guion',verification:'Verificación',voice:'Voz'};$('uBreakdown').innerHTML=Object.entries(d.tasks||{}).map(([k,v])=>`<div class="usage-row"><span>${names[k]||k}</span><b>${v}</b></div>`).join('')||'<p class="usage-note">Todavía no hay peticiones registradas hoy.</p>';$('uAlert').textContent=d.requests>=8?'Aviso: ya llevas bastantes llamadas hoy. Revisa si necesitas generar otra vez; el umbral es orientativo, no el límite de Google.':(u.last?.status===429?'Último error: Google devolvió 429. No se reintenta automáticamente para no gastar más cuota.':'')}
-async function gem(model,body,task="other"){const k=$("kg").value.trim();if(!k)throw Error("Falta la clave de Gemini (⚙️).");let r;try{r=await fetch(`${G}${model}:generateContent?key=${encodeURIComponent(k)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){usageRecord(model,task,0,null);throw Error("No se pudo conectar con Gemini: "+e.message)}
- let raw="";try{raw=await r.text()}catch(e){}let data={};try{data=JSON.parse(raw)}catch(e){}usageRecord(model,task,r.status,data.usageMetadata);if(!r.ok){const detail=data.error?.message||raw.slice(0,180);throw Error(r.status+" "+detail)}return data}
+async function gem(model,body){const k=$("kg").value.trim();if(!k)throw Error("Falta la clave de Gemini (⚙️).");let r;try{r=await fetch(`${G}${model}:generateContent?key=${encodeURIComponent(k)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){throw Error("No se pudo conectar con Gemini: "+e.message)}
+ let raw="";try{raw=await r.text()}catch(e){}let data={};try{data=JSON.parse(raw)}catch(e){}if(!r.ok){const detail=data.error?.message||raw.slice(0,240);throw Error(r.status+" "+detail)}return data}
+async function gemTTS(text,voice){const k=$("kg").value.trim();if(!k)throw Error("Falta la clave de Gemini (⚙️).");const body={model:"gemini-3.8-flash-lite-tts",input:[{type:"user_input",content:[{type:"text",text,annotations:[{type:"speech_metadata",style:"Narración en español de España, tono enérgico, cercano e intrigante de divulgador, ritmo ágil y pausas breves entre frases."}]}]}],response_format:{type:"audio",mime_type:"audio/l16",sample_rate:24000},generation_config:{speech_config:[{voice}]}};let r;try{r=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify(body)})}catch(e){throw Error("No se pudo conectar con Gemini TTS: "+e.message)}let raw="";try{raw=await r.text()}catch(e){}let data={};try{data=JSON.parse(raw)}catch(e){}if(!r.ok)throw Error(r.status+" "+(data.error?.message||raw.slice(0,240)));const part=data.steps?.flatMap(x=>x.type==="model_output"?(x.content||[]):[]).find(x=>x.type==="audio"&&x.data);if(!part?.data)throw Error("Gemini TTS no ha devuelto audio.");return part.data}
+async function findModel(){const k=$("kg").value.trim();let r;try{r=await fetch(G.slice(0,-1)+"?pageSize=200&key="+encodeURIComponent(k))}catch(e){throw Error("No se pudo consultar los modelos de Gemini.")}
+ const j=await r.json().catch(()=>({})),c=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/","")).map(n=>({n,m:n.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?$/)})).filter(x=>x.m).map(x=>({n:x.n,sc:parseFloat(x.m[1])*10+(x.m[2]?1:0)})).sort((a,b)=>b.sc-a.sc);
+ if(!c.length)throw Error("Tu clave no tiene ningún modelo de texto disponible. Revisa la clave en aistudio.google.com.");return c[0].n}
 async function ask(prompt,temp,task="script"){const key=hashKey(task+"|"+prompt+"|"+(temp||.8)),cached=aiCacheGet(key);if(cached)return cached;
- const model="gemini-2.5-flash";let j;try{j=await gem(model,{contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:temp||.8}},task)}catch(e){if(/^503/.test(e.message)){await wait(2500);j=await gem(model,{contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:temp||.8}},task)}else throw e}
+ let model=LS("dc_model")||"gemini-3.5-flash-lite";const body={contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json"}};let j;try{j=await gem(model,body)}catch(e){if(/^404/.test(e.message)){model=await findModel();LS("dc_model",model);j=await gem(model,body)}else if(/^503/.test(e.message)){await wait(2500);j=await gem(model,body)}else throw e}
  const parsed=JSON.parse(j.candidates[0].content.parts[0].text.match(/\{[\s\S]*\}/)[0]);aiCacheSet(key,parsed);return parsed}
 const H0=()=>{try{return JSON.parse(LS("dc_hist")||"[]")}catch(e){return[]}};
 const TEMAS=["cuerpo humano","animales","historia","espacio","objetos cotidianos","comida","psicología","océanos","inventos","palabras e idiomas","geografía","tecnología","plantas","récords","costumbres del mundo","física cotidiana","naufragios y catástrofes","ciencia loca","mitos populares"];
@@ -135,16 +122,16 @@ async function sceneImg(p){
 function audioDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open("don-curioso-audio",1);q.onupgradeneeded=()=>q.result.createObjectStore("voices");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
 async function voiceGet(key){try{const db=await audioDb();return await new Promise((resolve,reject)=>{const q=db.transaction("voices").objectStore("voices").get(key);q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error)})}catch(e){return null}}
 async function voiceSet(key,value){try{const db=await audioDb();await new Promise((resolve,reject)=>{const q=db.transaction("voices","readwrite").objectStore("voices").put(value,key);q.onsuccess=resolve;q.onerror=()=>reject(q.error)})}catch(e){}}
-async function voz(text){const voice=$("vz").value,key=hashKey(voice+"|"+text),saved=await voiceGet(key);if(saved){cacheHits++;LS("dc_cache_hits",String(cacheHits));renderUsage();const b=AC.createBuffer(1,saved.samples.length,saved.sampleRate);b.copyToChannel(new Float32Array(saved.samples),0);return b}
- const body={contents:[{parts:[{text:"Léelo en español de España, con tono enérgico, cercano e intrigante de divulgador, a ritmo ágil y con pausas breves entre frases:\n"+text}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}};
- let j;try{j=await gem("gemini-2.5-flash-preview-tts",body,"voice")}catch(e){if(/^503/.test(e.message)){await wait(2500);j=await gem("gemini-2.5-flash-preview-tts",body,"voice")}else throw Error("No se ha podido generar la voz: "+e.message)}
- const part=j.candidates?.[0]?.content?.parts?.find(x=>x.inlineData)?.inlineData;if(!part)throw Error("Gemini no ha devuelto audio.");const bin=atob(part.data),n16=bin.length>>1,buf=AC.createBuffer(1,n16,24000),ch=buf.getChannelData(0);
+async function gemTTS2(text,voice){const j=await gem("gemini-3.8-flash-lite-tts",{contents:[{parts:[{text}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}});
+ const p=(j.candidates?.[0]?.content?.parts||[]).find(x=>x.inlineData);if(!p)throw Error("Gemini TTS no ha devuelto audio.");return p.inlineData.data}
+async function voz(text){const voice=$("vz").value,key=hashKey("gemini-3.8-flash-lite-tts|"+voice+"|"+text),saved=await voiceGet(key);if(saved){const b=AC.createBuffer(1,saved.samples.length,saved.sampleRate);b.copyToChannel(new Float32Array(saved.samples),0);return b}
+ let data;try{data=await gemTTS(text,voice)}catch(e){if(/^(400|404)/.test(e.message))data=await gemTTS2(text,voice);else throw e}const bin=atob(data),n16=bin.length>>1,buf=AC.createBuffer(1,n16,24000),ch=buf.getChannelData(0);
  for(let i=0;i<n16;i++){let v=bin.charCodeAt(2*i)|bin.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;ch[i]=v/32768}await voiceSet(key,{samples:ch.slice(),sampleRate:24000});return buf}
 async function run(prev,ch){if(busy)return;const tema=prev?prev.tema:$("tema").value.trim();if(!tema&&MODE!=="quiz"){st("Escribe un tema primero.",1);return}
  AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();busy=true;$("gen").disabled=true;$("out").hidden=true;$("cont").hidden=true;blob=null;$("save").hidden=true;
  const yt=MODE==="yt";W=yt?1920:1080;H=yt?1080:1920;cv.width=W;cv.height=H;cv.className=yt?"h":"";
  try{st("1/4 · Escribiendo el guion…");const d=await ask(MODE==="quiz"?P.quiz(tema,prev,ch):P[MODE](tema),.7,"script");d.parte=prev?prev.parte+1:1;
-  if(MODE!=="quiz"&&$("verify").checked){st("2/4 · Verificando los datos (llamada adicional)…");const v=await ask(`Eres un verificador de datos riguroso. Revisa cada afirmación factual de este guion (cifras, fechas, récords, explicaciones). Mantén lo bien documentado; si algo es dudoso, exagerado o un mito, sustitúyelo por una formulación correcta y prudente o elimínalo. No añadas datos nuevos y conserva el JSON exacto, incluidos los capítulos.\n${JSON.stringify(d)}`,.5,"verification");if(v.escenas&&v.escenas.length===d.escenas.length)d.escenas=v.escenas}
+  if(MODE!=="quiz"&&false){st("2/4 · Verificando los datos (llamada adicional)…");const v=await ask(`Eres un verificador de datos riguroso. Revisa cada afirmación factual de este guion (cifras, fechas, récords, explicaciones). Mantén lo bien documentado; si algo es dudoso, exagerado o un mito, sustitúyelo por una formulación correcta y prudente o elimínalo. No añadas datos nuevos y conserva el JSON exacto, incluidos los capítulos.\n${JSON.stringify(d)}`,.5,"verification");if(v.escenas&&v.escenas.length===d.escenas.length)d.escenas=v.escenas}
   DOWN=false;FB=0;IMGERR="";const E=d.escenas;for(let i=0;i<E.length;i++){st(`3/4 · Creando imagen y movimiento ${i+1}/${E.length}…`);if(i&&!$("kp").value.trim())await wait(3500);E[i].im=await sceneImg(E[i].imagen)}
   st("4/4 · Poniendo la voz…");const buf=await voz(E.map(e=>e.texto).join("\n"));
   build(d,buf);let post;const N=d.parte;
@@ -220,7 +207,5 @@ function rH(){const b=$("hist");b.replaceChildren();const h=H0();if(!h.length){c
   x.onclick=()=>{MODE=e.modo||"cur";document.querySelectorAll(".mode").forEach(m=>m.classList.toggle("on",m.dataset.m===MODE));$("tema").value=e.tema;$("post").value=e.post;$("out").hidden=false;$("ideas").replaceChildren();
    if(e.modo==="quiz")showCont(e);else $("cont").hidden=true;if(!S){cv.style.display="none";$("pv").hidden=$("rec").hidden=true}st("Texto del post recuperado. Pulsa «Generar vídeo» para rehacerlo.");$("out").scrollIntoView({behavior:"smooth"})};b.append(x)})}
 $("hc").onclick=()=>{if($("hc").dataset.o){LS("dc_hist","[]");rH();$("hc").textContent="Borrar historial";delete $("hc").dataset.o}else{$("hc").dataset.o=1;$("hc").textContent="¿Seguro? Pulsa otra vez";setTimeout(()=>{$("hc").textContent="Borrar historial";delete $("hc").dataset.o},3000)}};
-rH();renderUsage();
-$("uRefresh").onclick=renderUsage;
-$("uReset").onclick=()=>{if(confirm("¿Reiniciar el contador local? No cambia ni recupera la cuota de Google.")){LS(UKEY,"{}");cacheHits=0;LS("dc_cache_hits","0");renderUsage()}};
+rH();
 </script></body></html>
