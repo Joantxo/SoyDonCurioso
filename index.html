@@ -25,7 +25,7 @@ details summary{cursor:pointer;font-weight:600}.h{display:flex;justify-content:s
 <details class="card" id="cfg"><summary>⚙️ Claves (solo la primera vez)</summary>
 <p class="s" style="margin-top:8px">Clave gratis de Gemini: aistudio.google.com → «Get API key». Se guarda solo en este navegador.</p>
 <input id="kg" type="password" placeholder="Clave de Gemini" autocomplete="off">
-<input id="kp" type="password" placeholder="Clave de Pollinations (opcional, dibujos más rápidos)" autocomplete="off">
+<input id="kh" type="password" placeholder="Clave AI Horde (opcional, cuenta gratuita)" autocomplete="off"><p class="s">Las imágenes se generan gratis con AI Horde. No necesitas registrarte ni introducir tarjeta: sin clave se usa el acceso anónimo. Una clave gratuita de AI Horde puede mejorar la prioridad en la cola.</p>
 <select id="dur"><option value="long">Duración: más de 1 minuto (monetizable en TikTok)</option><option value="short">Duración: corto (unos 50 s)</option></select>
 <select id="vz"><option value="Orus">Voz masculina firme</option><option value="Charon">Voz masculina grave</option><option value="Puck">Voz masculina alegre</option><option value="Kore">Voz femenina</option></select>
 <p class="usage-note">La clave se guarda en este navegador y se envía directamente a Google desde la app. No la compartas ni publiques el archivo con tu clave guardada.</p>
@@ -50,8 +50,8 @@ const QTAGS="#quiz #historias #supervivencia #misterio #aventura #reto #curiosid
 const PH={cur:"Escribe un tema o pulsa «Sugerir ideas»…",quiz:"Escribe el inicio de una historia o pulsa «Sugerir ideas»…",yt:"Escribe el tema de un vídeo largo o pulsa «Sugerir ideas»…"};
 $("tema").placeholder=PH.cur;
 document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{MODE=b.dataset.m;document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("on",x===b));$("tema").placeholder=PH[MODE];$("ideas").replaceChildren()});
-$("kg").value=LS("dc_kg")||"";$("kp").value=LS("dc_kp")||"";$("vz").value=LS("dc_vz")||"Orus";$("dur").value=LS("dc_dur")||"long";if(!$("kg").value)$("cfg").open=true;
-$("sv").onclick=()=>{LS("dc_kg",$("kg").value.trim());LS("dc_kp",$("kp").value.trim());LS("dc_vz",$("vz").value);LS("dc_dur",$("dur").value);$("cfg").open=false;st("Configuración guardada.")};
+$("kg").value=LS("dc_kg")||"";$("kh").value=LS("dc_kh")||"";$("vz").value=LS("dc_vz")||"Orus";$("dur").value=LS("dc_dur")||"long";if(!$("kg").value)$("cfg").open=true;
+$("sv").onclick=()=>{LS("dc_kg",$("kg").value.trim());LS("dc_kh",$("kh").value.trim());try{localStorage.removeItem("dc_kp")}catch(e){}LS("dc_vz",$("vz").value);LS("dc_dur",$("dur").value);$("cfg").open=false;st("Configuración guardada.")};
 try{localStorage.removeItem("dc_usage_v1");localStorage.removeItem("dc_cache_hits")}catch(e){}
 const AI_CACHE_PREFIX="dc_ai_cache_";
 function hashKey(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
@@ -113,10 +113,59 @@ const FL="flat vector illustration, motion-graphics infographic style, bold simp
 const STY={cur:FL+", vertical 9:16 composition",quiz:FL+", vertical 9:16 composition",yt:FL+", horizontal 16:9 composition"};
 const imgPrompt=(d,e)=>`${e.imagen}. Main subject: ${d.sujeto||""}. Style: ${STY[MODE]}`.slice(0,650);
 let IMGERR="",DOWN=false,FB=0;
-async function pimg(p){const k=$("kp").value.trim(),w=MODE==="yt"?1280:1080,h=MODE==="yt"?720:1920,q=encodeURIComponent(p),sd=Math.random()*1e5|0,ky=k?"&key="+encodeURIComponent(k):"";
- for(const u of[`https://gen.pollinations.ai/image/${q}?model=flux&width=${w}&height=${h}&nologo=true&seed=${sd}${ky}`,`https://image.pollinations.ai/prompt/${q}?model=flux&width=${w}&height=${h}&nologo=true&seed=${sd}${ky}`])
-  for(let n=0;n<2;n++){try{const r=await fetch(u);if(r.ok&&(r.headers.get("content-type")||"").startsWith("image"))return await createImageBitmap(await r.blob());IMGERR="respuesta "+r.status;if(r.status!==429)break;await wait(16000)}catch(e){IMGERR="bloqueado o sin conexión";break}}
- return null}
+async function pimg(p){
+  // AI Horde es gratuito y no requiere clave: el modo anónimo usa la clave pública.
+  // Una clave personal gratuita de AI Horde mejora la prioridad, pero es opcional.
+  const key=$("kh").value.trim()||"0000000000";
+  const portrait=MODE!=="yt",width=portrait?512:896,height=portrait?896:512;
+  const headers={"Content-Type":"application/json","apikey":key,"Client-Agent":"SoyDonCurioso:1.0:browser-app"};
+  try{
+    const submit=await fetch("https://aihorde.net/api/v2/generate/async",{
+      method:"POST",headers,
+      body:JSON.stringify({
+        prompt:p,
+        params:{width,height,steps:20,n:1,cfg_scale:6.5},
+        nsfw:false,censor_nsfw:true,slow_workers:true,extra_slow_workers:true,
+        validated_backends:true,r2:false,shared:false
+      })
+    });
+    const submitted=await submit.json().catch(()=>({}));
+    if(!submit.ok||!submitted.id){IMGERR="AI Horde: "+(submitted.message||("HTTP "+submit.status));return null}
+    const requestId=submitted.id,deadline=Date.now()+240000;
+    let status=null;
+    // La cola comunitaria puede tardar; consultar cada 3 segundos hasta 4 minutos.
+    while(Date.now()<deadline){
+      await wait(3000);
+      const check=await fetch("https://aihorde.net/api/v2/generate/check/"+encodeURIComponent(requestId),{headers:{"Client-Agent":"SoyDonCurioso:1.0:browser-app"}});
+      if(!check.ok)throw Error("No se pudo consultar la cola (HTTP "+check.status+")");
+      status=await check.json();
+      if(status.faulted){IMGERR="AI Horde no encontró un generador disponible";return null}
+      if(status.done)break;
+    }
+    if(!status||!status.done){
+      IMGERR="AI Horde: la cola está tardando demasiado";
+      fetch("https://aihorde.net/api/v2/generate/status/"+encodeURIComponent(requestId),{method:"DELETE",headers:{"Client-Agent":"SoyDonCurioso:1.0:browser-app"}}).catch(()=>{});
+      return null;
+    }
+    const result=await fetch("https://aihorde.net/api/v2/generate/status/"+encodeURIComponent(requestId),{headers:{"Client-Agent":"SoyDonCurioso:1.0:browser-app"}});
+    if(!result.ok)throw Error("No se pudo descargar el resultado (HTTP "+result.status+")");
+    const data=await result.json(),imageData=data.generations&&data.generations[0]&&data.generations[0].img;
+    if(!imageData)throw Error("AI Horde no devolvió ninguna imagen");
+    // r2:false devuelve la imagen en base64, evitando problemas CORS al renderizar el vídeo.
+    let imageBlob;
+    if(imageData.startsWith("data:image/")) imageBlob=await (await fetch(imageData)).blob();
+    else if(/^https?:\/\//i.test(imageData)){
+      const imageResponse=await fetch(imageData);
+      if(!imageResponse.ok)throw Error("No se pudo descargar la imagen generada");
+      imageBlob=await imageResponse.blob();
+    }else{
+      const binary=atob(imageData),bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+      imageBlob=new Blob([bytes],{type:"image/webp"});
+    }
+    return await createImageBitmap(imageBlob);
+  }catch(e){IMGERR=e&&e.message?e.message:"error de conexión con AI Horde";return null}
+}
 async function svgimg(p){const w=MODE==="yt"?1280:1080,h=MODE==="yt"?720:1920,seed=hashKey(p),n=parseInt(seed,36)||7;
  const ocean=/mar|barco|naufrag|iceberg|oc[eé]ano|agua|submarin|ocean|ship|sea|boat|submarine|sinking/i.test(p),space=/espacio|planeta|luna|estrella|universo|astronaut|space|planet|moon|star|universe/i.test(p),animal=/animal|tibur[oó]n|pulpo|le[oó]n|oso|serpiente|ballena|gato|perro|shark|octopus|lion|bear|snake|whale|cat|dog|wolf|eagle/i.test(p),
  bg=ocean?'#073b70':space?'#090d38':animal?'#164d38':'#17265d',accent=['#fecb08','#ff6b35','#31d4e8','#f56cae'][n%4];
@@ -144,14 +193,14 @@ async function run(prev,ch){if(busy)return;const tema=prev?prev.tema:$("tema").v
  const yt=MODE==="yt";W=yt?1920:1080;H=yt?1080:1920;cv.width=W;cv.height=H;cv.className=yt?"h":"";
  try{st("1/4 · Escribiendo el guion…");const d=await ask(MODE==="quiz"?P.quiz(tema,prev,ch):P[MODE](tema),.7,"script");d.parte=prev?prev.parte+1:1;
   if(MODE!=="quiz"&&false){st("2/4 · Verificando los datos (llamada adicional)…");const v=await ask(`Eres un verificador de datos riguroso. Revisa cada afirmación factual de este guion (cifras, fechas, récords, explicaciones). Mantén lo bien documentado; si algo es dudoso, exagerado o un mito, sustitúyelo por una formulación correcta y prudente o elimínalo. No añadas datos nuevos y conserva el JSON exacto, incluidos los capítulos.\n${JSON.stringify(d)}`,.5,"verification");if(v.escenas&&v.escenas.length===d.escenas.length)d.escenas=v.escenas}
-  DOWN=false;FB=0;IMGERR="";const E=d.escenas;for(let i=0;i<E.length;i++){st(`3/4 · Creando imagen y movimiento ${i+1}/${E.length}…`);if(i&&!$("kp").value.trim())await wait(3500);E[i].im=await sceneImg(imgPrompt(d,E[i]))}
+  DOWN=false;FB=0;IMGERR="";const E=d.escenas;for(let i=0;i<E.length;i++){st(`3/4 · Creando imagen y movimiento ${i+1}/${E.length}…`);if(i)await wait(1200);E[i].im=await sceneImg(imgPrompt(d,E[i]))}
   st("4/4 · Poniendo la voz…");const buf=await voz(E.map(e=>e.texto).join("\n"));
   build(d,buf);let post;const N=d.parte;
   if(MODE==="yt"){const f=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");post=`TÍTULO:\n${d.titulo}\n\nDESCRIPCIÓN:\n${d.descripcion}\n\nCAPÍTULOS:\n${E.filter(e=>e.capitulo).map(e=>f(e.start)+" "+e.capitulo).join("\n")}\n\nMINIATURA:\n${d.miniatura}\n\n${d.hashtags.slice(0,3).join(" ")}`}
   else post=`${d.descripcion}\n\n${d.hashtags.slice(0,5).join(" ")}\n\n🏷️ Al publicar, activa la etiqueta «Contenido generado por IA».`;
   $("post").value=post;const ent={id:Date.now(),fecha:new Date().toLocaleDateString("es-ES",{day:"numeric",month:"short"}),modo:MODE,tema:tema||d.resumen.split(".")[0],titulo:d.titulo,post};
   if(MODE==="quiz"){Object.assign(ent,{parte:N,resumen:d.resumen,opciones:d.opciones});S.q={p:d.pregunta,o:d.opciones}}
-  addH(ent);$("out").hidden=false;cv.style.display="";$("pv").hidden=$("rec").hidden=false;draw(0);if(MODE==="quiz")showCont(ent);st(S.total>(yt?600:95)?"Ojo: el vídeo es más largo de lo previsto.":(FB?`Pollinations no respondió (${IMGERR}); he dibujado las escenas yo mismo. `:"")+"¡Listo! Míralo y pulsa «Grabar vídeo».")}
+  addH(ent);$("out").hidden=false;cv.style.display="";$("pv").hidden=$("rec").hidden=false;draw(0);if(MODE==="quiz")showCont(ent);st(S.total>(yt?600:95)?"Ojo: el vídeo es más largo de lo previsto.":(FB?`No se pudo generar alguna imagen con AI Horde (${IMGERR}); he usado las ilustraciones de respaldo. `:"")+"¡Listo! Míralo y pulsa «Grabar vídeo».")}
  catch(e){st("Algo falló: "+e.message,1)}busy=false;$("gen").disabled=false}
 $("gen").onclick=()=>run();
 function speech(buf){const d=buf.getChannelData(0),sr=buf.sampleRate,w=Math.round(sr*.02),n=Math.floor(d.length/w),r=new Float32Array(n);let mx=0;
