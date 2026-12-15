@@ -50,8 +50,8 @@ const QTAGS="#quiz #historias #supervivencia #misterio #aventura #reto #curiosid
 const PH={cur:"Escribe un tema o pulsa «Sugerir ideas»…",quiz:"Escribe el inicio de una historia o pulsa «Sugerir ideas»…",yt:"Escribe el tema de un vídeo largo o pulsa «Sugerir ideas»…"};
 $("tema").placeholder=PH.cur;
 document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{MODE=b.dataset.m;document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("on",x===b));$("tema").placeholder=PH[MODE];$("ideas").replaceChildren()});
-$("kg").value=LS("dc_kg")||"";$("kh").value=LS("dc_kh")||"";$("vz").value=LS("dc_vz")||"Orus";$("dur").value=LS("dc_dur")||"long";if(!$("kg").value)$("cfg").open=true;
-$("sv").onclick=()=>{LS("dc_kg",$("kg").value.trim());LS("dc_kh",$("kh").value.trim());try{localStorage.removeItem("dc_kp")}catch(e){}LS("dc_vz",$("vz").value);LS("dc_dur",$("dur").value);$("cfg").open=false;st("Configuración guardada.")};
+$("kg").value=LS("dc_kg")||"";$("vz").value=LS("dc_vz")||"Orus";$("dur").value=LS("dc_dur")||"long";if(!$("kg").value)$("cfg").open=true;
+$("sv").onclick=()=>{LS("dc_kg",$("kg").value.trim());try{localStorage.removeItem("dc_kp")}catch(e){}LS("dc_vz",$("vz").value);LS("dc_dur",$("dur").value);$("cfg").open=false;st("Configuración guardada.")};
 try{localStorage.removeItem("dc_usage_v1");localStorage.removeItem("dc_cache_hits")}catch(e){}
 const AI_CACHE_PREFIX="dc_ai_cache_";
 function hashKey(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
