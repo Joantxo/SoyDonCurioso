@@ -25,7 +25,7 @@ details summary{cursor:pointer;font-weight:600}.h{display:flex;justify-content:s
 <details class="card" id="cfg"><summary>⚙️ Claves (solo la primera vez)</summary>
 <p class="s" style="margin-top:8px">Clave gratis de Gemini: aistudio.google.com → «Get API key». Se guarda solo en este navegador.</p>
 <input id="kg" type="password" placeholder="Clave de Gemini" autocomplete="off">
-<input id="kh" type="password" placeholder="Clave AI Horde (opcional, cuenta gratuita)" autocomplete="off"><p class="s">Las imágenes se generan gratis con AI Horde en resolución optimizada para el acceso anónimo. No necesitas registrarte ni introducir tarjeta. Una cuenta gratuita puede mejorar la prioridad, pero no es necesaria.</p>
+<p class="s">Las ilustraciones se crean directamente en tu dispositivo: sin colas, claves adicionales ni pagos.</p>
 <select id="dur"><option value="long">Duración: más de 1 minuto (monetizable en TikTok)</option><option value="short">Duración: corto (unos 50 s)</option></select>
 <select id="vz"><option value="Orus">Voz masculina firme</option><option value="Charon">Voz masculina grave</option><option value="Puck">Voz masculina alegre</option><option value="Kore">Voz femenina</option></select>
 <p class="usage-note">La clave se guarda en este navegador y se envía directamente a Google desde la app. No la compartas ni publiques el archivo con tu clave guardada.</p>
@@ -39,7 +39,7 @@ details summary{cursor:pointer;font-weight:600}.h{display:flex;justify-content:s
 <div class="row" style="justify-content:center"><button class="g" id="pv">▶ Ver con voz</button><button id="rec">🎞 Grabar vídeo</button><button id="save" hidden>💾 Guardar vídeo</button></div>
 <p class="s" style="margin-top:12px">Título y hashtags</p><textarea id="post" rows="7" readonly></textarea><div class="row"><button class="g" id="cp">Copiar texto</button></div></div>
  <div class="card"><h2>Historial</h2><div id="hist" class="ideas row"></div><div class="row"><button class="g" id="hc">Borrar historial</button></div></div>
-<p class="s" style="text-align:center;opacity:.5;margin-top:6px">Versión 15-dic-e · efectos con sentido</p></main><script>
+<p class="s" style="text-align:center;opacity:.5;margin-top:6px">Versión 15-dic-f · ilustraciones locales rápidas</p></main><script>
 document.getElementById("hdimg").src=document.getElementById("spimg").src;setTimeout(()=>{const s=document.getElementById("splash");s.classList.add("off");setTimeout(()=>s.remove(),700)},5000);
 const $=i=>document.getElementById(i),cv=$("cv"),cx=cv.getContext("2d"),G="https://generativelanguage.googleapis.com/v1beta/models/";
 let W=1080,H=1920,MODE="cur",S=null,AC=null,blob=null,busy=false,SUG=[];
@@ -111,77 +111,81 @@ También: "titulo" (máx. 70 caracteres, palabra clave al inicio, que genere cur
 SOLO JSON: {"titulo":"","sujeto":"","escenas":[{"texto":"","imagen":"","rotulo":"","efecto":"","capitulo":""}],"descripcion":"","miniatura":"","hashtags":[]}`};
 const FL="flat vector illustration, motion-graphics infographic style, bold simple shapes, thick dark outlines, limited vibrant palette, dark navy or deep-colored background with a glowing focal point, centered subject, no text, no letters";
 const STY={cur:FL+", vertical 9:16 composition",quiz:FL+", vertical 9:16 composition",yt:FL+", horizontal 16:9 composition"};
-const imgPrompt=(d,e)=>`${e.imagen}. Main subject: ${d.sujeto||""}. Style: ${STY[MODE]}`.slice(0,650);
+const imgPrompt=(d,e)=>`${e.imagen||e.texto}. Main subject: ${d.sujeto||""}. Style: ${STY[MODE]}`.slice(0,650);
 let IMGERR="",DOWN=false,FB=0;
-async function pimg(p){
-  // AI Horde es gratuito y no requiere clave: el modo anónimo usa la clave pública.
-  // Una clave personal gratuita de AI Horde mejora la prioridad, pero es opcional.
-  const key=$("kh").value.trim()||"0000000000";
-  // Mantener la carga dentro del tramo gratuito para usuarios anónimos.
-  // 320x576 (vertical) y 576x320 (horizontal), con pocos pasos.
-  const portrait=MODE!=="yt",width=portrait?320:576,height=portrait?576:320;
-  const headers={"Content-Type":"application/json","apikey":key,"Client-Agent":"SoyDonCurioso:1.0:browser-app"};
-  try{
-    const submit=await fetch("https://aihorde.net/api/v2/generate/async",{
-      method:"POST",headers,
-      body:JSON.stringify({
-        prompt:p,
-        params:{width,height,steps:10,n:1,cfg_scale:5},
-        nsfw:false,censor_nsfw:true,slow_workers:true,extra_slow_workers:false,
-        allow_downgrade:true,r2:false,shared:false
-      })
-    });
-    const submitted=await submit.json().catch(()=>({}));
-    if(!submit.ok||!submitted.id){IMGERR="AI Horde: "+(submitted.message||("HTTP "+submit.status));return null}
-    const requestId=submitted.id,deadline=Date.now()+60000;
-    let status=null;
-    // La cola comunitaria puede tardar; consultar cada 3 segundos hasta 4 minutos.
-    while(Date.now()<deadline){
-      await wait(3000);
-      const check=await fetch("https://aihorde.net/api/v2/generate/check/"+encodeURIComponent(requestId),{headers:{"Client-Agent":"SoyDonCurioso:1.0:browser-app"}});
-      if(!check.ok)throw Error("No se pudo consultar la cola (HTTP "+check.status+")");
-      status=await check.json();
-      if(status.faulted){IMGERR="AI Horde no encontró un generador disponible";return null}
-      if(status.done)break;
-    }
-    if(!status||!status.done){
-      IMGERR="AI Horde: la cola está tardando demasiado";
-      fetch("https://aihorde.net/api/v2/generate/status/"+encodeURIComponent(requestId),{method:"DELETE",headers:{"Client-Agent":"SoyDonCurioso:1.0:browser-app"}}).catch(()=>{});
-      return null;
-    }
-    const result=await fetch("https://aihorde.net/api/v2/generate/status/"+encodeURIComponent(requestId),{headers:{"Client-Agent":"SoyDonCurioso:1.0:browser-app"}});
-    if(!result.ok)throw Error("No se pudo descargar el resultado (HTTP "+result.status+")");
-    const data=await result.json(),imageData=data.generations&&data.generations[0]&&data.generations[0].img;
-    if(!imageData)throw Error("AI Horde no devolvió ninguna imagen");
-    // r2:false devuelve la imagen en base64, evitando problemas CORS al renderizar el vídeo.
-    let imageBlob;
-    if(imageData.startsWith("data:image/")) imageBlob=await (await fetch(imageData)).blob();
-    else if(/^https?:\/\//i.test(imageData)){
-      const imageResponse=await fetch(imageData);
-      if(!imageResponse.ok)throw Error("No se pudo descargar la imagen generada");
-      imageBlob=await imageResponse.blob();
-    }else{
-      const binary=atob(imageData),bytes=new Uint8Array(binary.length);
-      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-      imageBlob=new Blob([bytes],{type:"image/webp"});
-    }
-    return await createImageBitmap(imageBlob);
-  }catch(e){IMGERR=e&&e.message?e.message:"error de conexión con AI Horde";return null}
+// Ilustraciones vectoriales locales: se generan en el navegador, sin servicios externos.
+// Cada escena obtiene una composición propia a partir de sus palabras clave y una semilla estable.
+async function svgimg(p,index=0){
+ const wide=MODE==="yt",w=wide?1920:1080,h=wide?1080:1920,seed=hashKey(String(p)+"|"+index),n=parseInt(seed,36)||7;
+ const ocean=/mar|barco|naufrag|iceberg|oc[eé]ano|agua|submarin|ocean|ship|sea|boat|submarine|sinking|ballena|whale|titanic/i.test(p);
+ const space=/espacio|planeta|luna|estrella|universo|astronaut|space|planet|moon|star|universe|saturn|marte|mars|cohete|rocket/i.test(p);
+ const animal=/animal|tibur[oó]n|pulpo|le[oó]n|oso|serpiente|ballena|gato|perro|shark|octopus|lion|bear|snake|whale|cat|dog|wolf|eagle|dinosaur|dinosaurio/i.test(p);
+ const science=/cerebro|brain|átomo|atomo|mol[eé]cula|adn|dna|ciencia|microscop|f[ií]sica|qu[ií]mica|electric|energ[ií]a|science|atom|molecule|experiment/i.test(p);
+ const history=/historia|egipto|fara[oó]n|pir[aá]mide|romano|medieval|castillo|castle|pyramid|ancient|history|king|reina|imperio/i.test(p);
+ const food=/comida|alimento|fruta|chocolate|caf[eé]|pizza|pan|food|fruit|coffee|chocolate|sugar|sal|salt|cocina/i.test(p);
+ const nature=/bosque|[aá]rbol|monta[nñ]a|volc[aá]n|selva|naturaleza|forest|tree|mountain|volcano|jungle|plant|flower/i.test(p);
+ const tech=/robot|tel[eé]fono|m[oó]vil|ordenador|internet|chip|tecnolog|smartphone|computer|technology|digital|sat[eé]lite/i.test(p);
+ const bg=ocean?['#052d55','#087e9a']:space?['#090d35','#30236e']:animal?['#123b35','#276d58']:science?['#10234d','#245b91']:history?['#402b27','#a65d35']:food?['#532b2c','#a84d38']:nature?['#123d36','#4b8151']:tech?['#101c3e','#2856a0']:['#18224f','#51418b'];
+ const accent=['#ffd166','#ff8066','#55d6be','#75baff','#f58ac8'][n%5],accent2=['#ffb703','#f45b69','#80ed99','#9b8cff','#f7aef8'][(n>>3)%5];
+ const cx=w/2,cy=h*(wide?.48:.47),unit=Math.min(w,h),r=unit*.22;
+ const stars=Array.from({length:34},(_,i)=>{const x=(i*173+n*29)%w,y=(i*307+n*41)%h,rr=3+(i%4)*2;return `<circle cx="${x}" cy="${y}" r="${rr}" fill="#fff" opacity="${.18+(i%4)*.1}"/>`}).join('');
+ const rings=`<circle cx="${cx}" cy="${cy}" r="${r*1.52}" fill="none" stroke="${accent}" stroke-width="5" opacity=".23"/><circle cx="${cx}" cy="${cy}" r="${r*1.28}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="12 24" opacity=".25"/>`;
+ let art='';
+ if(ocean){
+   const type=n%4;
+   if(type===0) art=`<path d="M0 ${h*.68} Q${w*.22} ${h*.61} ${w*.48} ${h*.69} T${w} ${h*.66} V${h} H0Z" fill="#087eaa"/><path d="M${cx-r*1.25} ${cy-r*.1} L${cx+r*1.25} ${cy-r*.1} L${cx+r*.85} ${cy+r*.7} L${cx-r*.9} ${cy+r*.7}Z" fill="#f5f1df" stroke="#142342" stroke-width="14"/><path d="M${cx} ${cy-r*1.35} L${cx+r*.65} ${cy-r*.15} L${cx-r*.65} ${cy-r*.15}Z" fill="${accent}" stroke="#142342" stroke-width="12"/><path d="M${cx} ${cy-r*1.35} V${cy+r*.6}" stroke="#142342" stroke-width="12"/>`;
+   else if(type===1) art=`<path d="M0 ${h*.7} Q${w*.25} ${h*.64} ${w*.5} ${h*.7} T${w} ${h*.7} V${h} H0Z" fill="#087eaa"/><path d="M${cx} ${cy-r*1.5} L${cx+r*.9} ${cy+r*.65} H${cx-r*.9}Z" fill="#e9f5ff" stroke="#142342" stroke-width="13"/><path d="M${cx} ${cy-r*.85} L${cx+r*.25} ${cy-r*.15} L${cx-r*.3} ${cy-r*.15}Z" fill="#b9d9ed"/>`;
+   else if(type===2) art=`<path d="M0 ${h*.72} Q${w*.5} ${h*.62} ${w} ${h*.72} V${h} H0Z" fill="#087eaa"/><ellipse cx="${cx}" cy="${cy}" rx="${r*1.35}" ry="${r*.75}" fill="#4b9fc1" stroke="#142342" stroke-width="14"/><path d="M${cx-r} ${cy} Q${cx-r*.5} ${cy-r*.6} ${cx+r*.3} ${cy-r*.4} Q${cx+r*1.1} ${cy-r*.1} ${cx+r*1.25} ${cy+r*.35} Q${cx+r*.3} ${cy+r*.9} ${cx-r} ${cy}Z" fill="#9bd5e8"/><path d="M${cx+r*.85} ${cy+r*.1} l${r*.5} ${r*.4} l-${r*.48} ${r*.3}Z" fill="${accent}"/>`;
+   else art=`<circle cx="${cx}" cy="${cy}" r="${r*.95}" fill="#e8f4f8" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.7} ${cy-r*.25} Q${cx} ${cy-r*.85} ${cx+r*.7} ${cy-r*.25} Q${cx+r*.4} ${cy+r*.5} ${cx} ${cy+r*.65} Q${cx-r*.6} ${cy+r*.4} ${cx-r*.7} ${cy-r*.25}" fill="#5ab4d1"/><circle cx="${cx+r*.25}" cy="${cy-r*.05}" r="${r*.12}" fill="#142342"/>`;
+ }else if(space){
+   const type=n%4;
+   if(type===0) art=`<path d="M${cx} ${cy-r*1.45} Q${cx+r*.85} ${cy-r*.55} ${cx+r*.52} ${cy+r*.72} L${cx} ${cy+r*1.15} L${cx-r*.52} ${cy+r*.72} Q${cx-r*.85} ${cy-r*.55} ${cx} ${cy-r*1.45}Z" fill="#f4f2ec" stroke="#101a3c" stroke-width="14"/><path d="M${cx-r*.5} ${cy+r*.35} l-${r*.6} ${r*.65} l${r*.68} -${r*.1} M${cx+r*.5} ${cy+r*.35} l${r*.6} ${r*.65} l-${r*.68} -${r*.1}" fill="${accent}" stroke="#101a3c" stroke-width="12"/><circle cx="${cx}" cy="${cy-r*.25}" r="${r*.25}" fill="#6cc8e8" stroke="#101a3c" stroke-width="10"/>`;
+   else if(type===1) art=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${accent}" stroke="#101a3c" stroke-width="14"/><path d="M${cx-r*1.4} ${cy} Q${cx} ${cy-r*.9} ${cx+r*1.4} ${cy} Q${cx} ${cy+r*.9} ${cx-r*1.4} ${cy}" fill="none" stroke="#9be7ff" stroke-width="20"/><circle cx="${cx+r*1.15}" cy="${cy-r*.35}" r="${r*.13}" fill="#fff"/>`;
+   else if(type===2) art=`<circle cx="${cx}" cy="${cy}" r="${r*.92}" fill="#e8f0ff" stroke="#101a3c" stroke-width="14"/><path d="M${cx-r*.65} ${cy-r*.1} Q${cx-r*.2} ${cy-r*.65} ${cx+r*.3} ${cy-r*.45} Q${cx+r*.75} ${cy-r*.15} ${cx+r*.45} ${cy+r*.35} Q${cx} ${cy+r*.85} ${cx-r*.5} ${cy+r*.45}Z" fill="#67b8e8"/><rect x="${cx-r*.35}" y="${cy+r*.6}" width="${r*.7}" height="${r*.22}" rx="12" fill="${accent}"/>`;
+   else art=`<circle cx="${cx}" cy="${cy-r*.55}" r="${r*.42}" fill="#e7f2ff" stroke="#101a3c" stroke-width="12"/><path d="M${cx-r*.8} ${cy+r*.8} Q${cx-r*.95} ${cy-r*.05} ${cx} ${cy-r*.05} Q${cx+r*.95} ${cy-r*.05} ${cx+r*.8} ${cy+r*.8}Z" fill="${accent}" stroke="#101a3c" stroke-width="14"/><rect x="${cx-r*.45}" y="${cy-r*.78}" width="${r*.9}" height="${r*.35}" rx="16" fill="#6dd5ed"/>`;
+ }else if(animal){
+   const type=n%4,fur=accent;
+   if(type===0) art=`<path d="M${cx-r*.8} ${cy-r*.35} L${cx-r*1.05} ${cy-r*1.2} L${cx-r*.3} ${cy-r*.8} Q${cx} ${cy-r*1.05} ${cx+r*.3} ${cy-r*.8} L${cx+r*1.05} ${cy-r*1.2} L${cx+r*.8} ${cy-r*.35} Q${cx+r} ${cy+r*.65} ${cx} ${cy+r*.8} Q${cx-r} ${cy+r*.65} ${cx-r*.8} ${cy-r*.35}Z" fill="${fur}" stroke="#142342" stroke-width="14"/><circle cx="${cx-r*.32}" cy="${cy-r*.1}" r="${r*.09}" fill="#142342"/><circle cx="${cx+r*.32}" cy="${cy-r*.1}" r="${r*.09}" fill="#142342"/><path d="M${cx-r*.12} ${cy+r*.2} Q${cx} ${cy+r*.33} ${cx+r*.12} ${cy+r*.2}" fill="none" stroke="#142342" stroke-width="10"/>`;
+   else if(type===1) art=`<ellipse cx="${cx}" cy="${cy+r*.2}" rx="${r*.85}" ry="${r*.95}" fill="${fur}" stroke="#142342" stroke-width="14"/><circle cx="${cx}" cy="${cy-r*.55}" r="${r*.65}" fill="${fur}" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.45} ${cy-r*.95} l-${r*.45} -${r*.55} l${r*.75} ${r*.2} M${cx+r*.45} ${cy-r*.95} l${r*.45} -${r*.55} l-${r*.75} ${r*.2}" fill="${accent2}" stroke="#142342" stroke-width="10"/><circle cx="${cx-r*.22}" cy="${cy-r*.58}" r="${r*.08}" fill="#142342"/><circle cx="${cx+r*.22}" cy="${cy-r*.58}" r="${r*.08}" fill="#142342"/>`;
+   else if(type===2) art=`<ellipse cx="${cx}" cy="${cy}" rx="${r*1.1}" ry="${r*.6}" fill="${fur}" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.9} ${cy} Q${cx-r*1.65} ${cy-r*.9} ${cx-r*1.5} ${cy-r*1.35} Q${cx-r*.8} ${cy-r*.7} ${cx-r*.65} ${cy-r*.2}" fill="${accent2}" stroke="#142342" stroke-width="12"/><path d="M${cx+r*.7} ${cy-r*.15} Q${cx+r*1.5} ${cy-r*.9} ${cx+r*1.35} ${cy-r*1.25}" fill="none" stroke="#142342" stroke-width="18" stroke-linecap="round"/><circle cx="${cx+r*.55}" cy="${cy-r*.12}" r="${r*.09}" fill="#142342"/>`;
+   else art=`<path d="M${cx-r*.8} ${cy+r*.6} Q${cx-r*1.1} ${cy-r*.45} ${cx-r*.25} ${cy-r*.85} Q${cx+r*.5} ${cy-r*1.1} ${cx+r*.85} ${cy-r*.25} Q${cx+r*1.1} ${cy+r*.65} ${cx} ${cy+r*.8}Z" fill="${fur}" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.6} ${cy-r*.55} Q${cx-r*.15} ${cy-r*1.2} ${cx+r*.2} ${cy-r*.55}" fill="none" stroke="#142342" stroke-width="14"/><circle cx="${cx-r*.25}" cy="${cy-r*.15}" r="${r*.08}" fill="#142342"/><circle cx="${cx+r*.25}" cy="${cy-r*.15}" r="${r*.08}" fill="#142342"/>`;
+ }else if(science){
+   const type=n%3;
+   if(type===0) art=`<circle cx="${cx}" cy="${cy}" r="${r*.22}" fill="${accent}"/><ellipse cx="${cx}" cy="${cy}" rx="${r*1.2}" ry="${r*.45}" fill="none" stroke="#9be7ff" stroke-width="18"/><ellipse cx="${cx}" cy="${cy}" rx="${r*1.2}" ry="${r*.45}" fill="none" stroke="${accent2}" stroke-width="18" transform="rotate(60 ${cx} ${cy})"/><ellipse cx="${cx}" cy="${cy}" rx="${r*1.2}" ry="${r*.45}" fill="none" stroke="#fff" stroke-width="12" transform="rotate(-60 ${cx} ${cy})"/>`;
+   else if(type===1) art=`<path d="M${cx-r*.75} ${cy-r*.6} C${cx-r*1.25} ${cy-r*1.2} ${cx-r*.15} ${cy-r*1.25} ${cx} ${cy-r*.55} C${cx+r*.35} ${cy-r*1.3} ${cx+r*1.15} ${cy-r*.8} ${cx+r*.75} ${cy-r*.15} C${cx+r*1.25} ${cy+r*.45} ${cx+r*.25} ${cy+r*1.15} ${cx} ${cy+r*.55} C${cx-r*.35} ${cy+r*1.25} ${cx-r*1.2} ${cy+r*.65} ${cx-r*.75} ${cy-r*.6}Z" fill="${accent}" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.55} ${cy-r*.25} Q${cx} ${cy-r*.65} ${cx+r*.5} ${cy-r*.2} M${cx-r*.55} ${cy+r*.2} Q${cx} ${cy+r*.65} ${cx+r*.5} ${cy+r*.2}" fill="none" stroke="#fff" stroke-width="12"/>`;
+   else art=`<path d="M${cx-r*.85} ${cy-r*.6} Q${cx-r*.5} ${cy-r*1.25} ${cx} ${cy-r*.65} Q${cx+r*.75} ${cy-r*1.2} ${cx+r*.85} ${cy-r*.45} Q${cx+r*1.3} ${cy+r*.2} ${cx+r*.55} ${cy+r*.55} Q${cx} ${cy+r*1.15} ${cx-r*.55} ${cy+r*.55} Q${cx-r*1.3} ${cy+r*.2} ${cx-r*.85} ${cy-r*.6}Z" fill="${accent}" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.5} ${cy} Q${cx-r*.15} ${cy-r*.35} ${cx} ${cy} T${cx+r*.5} ${cy}" fill="none" stroke="#fff" stroke-width="14"/>`;
+ }else if(history){
+   const type=n%3;
+   if(type===0) art=`<path d="M${cx-r*1.15} ${cy+r*.8} L${cx} ${cy-r*1.2} L${cx+r*1.15} ${cy+r*.8}Z" fill="#e8c99a" stroke="#352b35" stroke-width="14"/><path d="M${cx-r*.55} ${cy+r*.45} L${cx} ${cy-r*.55} L${cx+r*.55} ${cy+r*.45}Z" fill="#c79a65"/><path d="M${cx-r*1.35} ${cy+r*.82} H${cx+r*1.35}" stroke="#352b35" stroke-width="24"/>`;
+   else if(type===1) art=`<path d="M${cx-r} ${cy+r*.8} V${cy-r*.2} L${cx-r*.55} ${cy-r*.2} V${cy-r*.8} L${cx} ${cy-r*.8} L${cx+r*.55} ${cy-r*.8} V${cy-r*.2} L${cx+r} ${cy-r*.2} V${cy+r*.8}Z" fill="#c58c5a" stroke="#352b35" stroke-width="14"/><path d="M${cx-r*.25} ${cy+r*.8} V${cy+r*.15} Q${cx} ${cy-r*.25} ${cx+r*.25} ${cy+r*.15} V${cy+r*.8}" fill="#382b3a"/>`;
+   else art=`<path d="M${cx-r} ${cy+r*.8} Q${cx-r*.8} ${cy-r*.2} ${cx-r*.5} ${cy-r*.85} Q${cx} ${cy-r*1.25} ${cx+r*.5} ${cy-r*.85} Q${cx+r*.8} ${cy-r*.2} ${cx+r} ${cy+r*.8}Z" fill="#d5b27b" stroke="#352b35" stroke-width="14"/><path d="M${cx-r*.45} ${cy-r*.3} Q${cx} ${cy-r*.65} ${cx+r*.45} ${cy-r*.3}" fill="none" stroke="#352b35" stroke-width="14"/><circle cx="${cx}" cy="${cy+r*.15}" r="${r*.12}" fill="#352b35"/>`;
+ }else if(food){
+   const type=n%3;
+   if(type===0) art=`<circle cx="${cx}" cy="${cy}" r="${r*.9}" fill="#f4e9d4" stroke="#382b35" stroke-width="18"/><circle cx="${cx}" cy="${cy}" r="${r*.72}" fill="#e85d45"/><path d="M${cx-r*.2} ${cy-r*.68} Q${cx} ${cy-r*1.05} ${cx+r*.25} ${cy-r*.7}" fill="none" stroke="#4c9a63" stroke-width="22"/><circle cx="${cx-r*.25}" cy="${cy-r*.1}" r="${r*.1}" fill="#f6d365"/><circle cx="${cx+r*.3}" cy="${cy+r*.25}" r="${r*.12}" fill="#f6d365"/>`;
+   else if(type===1) art=`<path d="M${cx-r*.8} ${cy-r*.5} Q${cx} ${cy-r*1.15} ${cx+r*.8} ${cy-r*.5} L${cx+r*.65} ${cy+r*.65} Q${cx} ${cy+r*1.05} ${cx-r*.65} ${cy+r*.65}Z" fill="#d98b42" stroke="#382b35" stroke-width="14"/><path d="M${cx-r*.65} ${cy-r*.1} Q${cx} ${cy-r*.65} ${cx+r*.65} ${cy-r*.1}" fill="none" stroke="#f7d99b" stroke-width="18"/><path d="M${cx-r*.4} ${cy+r*.2} Q${cx} ${cy+r*.55} ${cx+r*.4} ${cy+r*.2}" fill="none" stroke="#4d8b53" stroke-width="16"/>`;
+   else art=`<path d="M${cx-r*.75} ${cy-r*.55} Q${cx} ${cy-r*1.1} ${cx+r*.75} ${cy-r*.55} L${cx+r*.55} ${cy+r*.7} Q${cx} ${cy+r} ${cx-r*.55} ${cy+r*.7}Z" fill="#7d4d9b" stroke="#382b35" stroke-width="14"/><path d="M${cx} ${cy-r*.75} Q${cx-r*.25} ${cy-r*1.25} ${cx+r*.25} ${cy-r*1.2}" fill="none" stroke="#75b96b" stroke-width="22"/>`;
+ }else if(nature){
+   const type=n%3;
+   if(type===0) art=`<path d="M${cx-r*1.4} ${cy+r*.75} L${cx-r*.45} ${cy-r*.55} L${cx+r*.1} ${cy+r*.1} L${cx+r*.65} ${cy-r*.95} L${cx+r*1.4} ${cy+r*.75}Z" fill="#b6d7e8" stroke="#152b45" stroke-width="14"/><path d="M${cx-r*.45} ${cy-r*.55} L${cx-r*.05} ${cy+r*.05} L${cx-r*.3} ${cy+r*.05}Z M${cx+r*.65} ${cy-r*.95} L${cx+r*.25} ${cy-r*.05} L${cx+r*.65} ${cy-r*.05}Z" fill="#fff"/>`;
+   else if(type===1) art=`<path d="M${cx} ${cy-r*1.25} Q${cx-r*1.2} ${cy-r*.65} ${cx-r*.85} ${cy+r*.15} Q${cx-r*.5} ${cy+r*.9} ${cx} ${cy+r*.8} Q${cx+r*.5} ${cy+r*.9} ${cx+r*.85} ${cy+r*.15} Q${cx+r*1.2} ${cy-r*.65} ${cx} ${cy-r*1.25}Z" fill="#4eaa70" stroke="#173c39" stroke-width="14"/><path d="M${cx} ${cy+r*.7} V${cy-r*.75} M${cx} ${cy} l-${r*.4} -${r*.35} M${cx} ${cy+r*.2} l${r*.4} -${r*.35}" stroke="#d7f0b3" stroke-width="12"/>`;
+   else art=`<path d="M${cx-r*1.15} ${cy+r*.8} Q${cx-r*.6} ${cy-r*.15} ${cx-r*.45} ${cy-r*.8} Q${cx} ${cy-r*.3} ${cx+r*.35} ${cy-r*.85} Q${cx+r*.7} ${cy-r*.15} ${cx+r*1.15} ${cy+r*.8}Z" fill="#f07b43" stroke="#432b35" stroke-width="14"/><path d="M${cx-r*.5} ${cy-r*.25} Q${cx} ${cy+r*.1} ${cx+r*.5} ${cy-r*.25}" fill="none" stroke="#ffd166" stroke-width="18"/>`;
+ }else if(tech){
+   const type=n%3;
+   if(type===0) art=`<rect x="${cx-r*.65}" y="${cy-r}" width="${r*1.3}" height="${r*2}" rx="${r*.2}" fill="#d9e8f5" stroke="#142342" stroke-width="16"/><rect x="${cx-r*.48}" y="${cy-r*.72}" width="${r*.96}" height="${r*1.35}" rx="12" fill="${accent}"/><circle cx="${cx}" cy="${cy+r*.78}" r="${r*.09}" fill="#142342"/>`;
+   else if(type===1) art=`<rect x="${cx-r*.9}" y="${cy-r*.7}" width="${r*1.8}" height="${r*1.35}" rx="${r*.16}" fill="#d9e8f5" stroke="#142342" stroke-width="16"/><rect x="${cx-r*.7}" y="${cy-r*.5}" width="${r*1.4}" height="${r*.95}" rx="10" fill="#275a9e"/><path d="M${cx-r*.3} ${cy+r*.68} H${cx+r*.3} M${cx} ${cy+r*.65} V${cy+r*.9}" stroke="#d9e8f5" stroke-width="20" stroke-linecap="round"/>`;
+   else art=`<rect x="${cx-r*.75}" y="${cy-r*.75}" width="${r*1.5}" height="${r*1.5}" rx="${r*.25}" fill="${accent}" stroke="#142342" stroke-width="16"/><path d="M${cx-r*1.1} ${cy-r*.35} H${cx-r*.75} M${cx-r*1.1} ${cy+r*.25} H${cx-r*.75} M${cx+r*.75} ${cy-r*.35} H${cx+r*1.1} M${cx+r*.75} ${cy+r*.25} H${cx+r*1.1} M${cx-r*.35} ${cy-r*1.1} V${cy-r*.75} M${cx+r*.35} ${cy-r*1.1} V${cy-r*.75} M${cx-r*.35} ${cy+r*.75} V${cy+r*1.1} M${cx+r*.35} ${cy+r*.75} V${cy+r*1.1}" stroke="#d9e8f5" stroke-width="16"/>`;
+ }else{
+   const type=n%4;
+   if(type===0) art=`<path d="M${cx} ${cy-r*1.25} Q${cx+r*.9} ${cy-r*.2} ${cx+r*.55} ${cy+r*.35} Q${cx} ${cy+r*1.15} ${cx-r*.55} ${cy+r*.35} Q${cx-r*.9} ${cy-r*.2} ${cx} ${cy-r*1.25}Z" fill="${accent}" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.5} ${cy+r*.85} H${cx+r*.5} M${cx-r*.35} ${cy+r*1.05} H${cx+r*.35}" stroke="#fff" stroke-width="16" stroke-linecap="round"/>`;
+   else if(type===1) art=`<circle cx="${cx}" cy="${cy}" r="${r*.92}" fill="${accent}" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.5} ${cy-r*.15} Q${cx} ${cy-r*.75} ${cx+r*.5} ${cy-r*.15} Q${cx+r*.4} ${cy+r*.35} ${cx} ${cy+r*.5} Q${cx-r*.4} ${cy+r*.35} ${cx-r*.5} ${cy-r*.15}" fill="none" stroke="#fff" stroke-width="16"/><circle cx="${cx}" cy="${cy+r*.72}" r="${r*.12}" fill="#fff"/>`;
+   else if(type===2) art=`<circle cx="${cx}" cy="${cy}" r="${r*.88}" fill="#4ca6c8" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.8} ${cy-r*.1} Q${cx-r*.3} ${cy-r*.85} ${cx+r*.1} ${cy-r*.55} Q${cx+r*.35} ${cy-r*.3} ${cx+r*.8} ${cy-r*.55} M${cx-r*.65} ${cy+r*.4} Q${cx} ${cy+r*.05} ${cx+r*.65} ${cy+r*.45}" fill="none" stroke="#d7f1ff" stroke-width="20"/>`;
+   else art=`<circle cx="${cx}" cy="${cy}" r="${r*.9}" fill="${accent}" stroke="#142342" stroke-width="14"/><path d="M${cx-r*.35} ${cy-r*.3} Q${cx} ${cy-r*.7} ${cx+r*.35} ${cy-r*.3} Q${cx+r*.6} ${cy+r*.15} ${cx} ${cy+r*.5} Q${cx-r*.6} ${cy+r*.15} ${cx-r*.35} ${cy-r*.3}Z" fill="#fff"/>`;
+ }
+ const lower=wide?h*.84:h*.82;
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient><radialGradient id="glow"><stop stop-color="${accent}" stop-opacity=".42"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient><filter id="shadow"><feGaussianBlur stdDeviation="24"/></filter></defs><rect width="100%" height="100%" fill="url(#bg)"/><circle cx="${cx}" cy="${cy}" r="${unit*.48}" fill="url(#glow)"/>${stars}<path d="M0 ${lower} Q${w*.22} ${lower-h*.06} ${w*.5} ${lower} T${w} ${lower-h*.02} V${h} H0Z" fill="#02091d" opacity=".5"/><g opacity=".65">${rings}</g><ellipse cx="${cx}" cy="${cy+r*.75}" rx="${r*1.5}" ry="${r*.25}" fill="#000" opacity=".3" filter="url(#shadow)"/><g>${art}</g><circle cx="${w*.13}" cy="${h*.2}" r="${unit*.055}" fill="${accent2}" opacity=".75"/><circle cx="${w*.87}" cy="${h*.72}" r="${unit*.075}" fill="${accent}" opacity=".55"/><path d="M${w*.08} ${h*.12} Q${w*.5} ${h*.04} ${w*.92} ${h*.12}" fill="none" stroke="#fff" stroke-width="5" opacity=".18"/><path d="M${w*.08} ${h*.91} Q${w*.5} ${h*.96} ${w*.92} ${h*.91}" fill="none" stroke="${accent}" stroke-width="8" opacity=".7"/></svg>`;
+ const im=new Image();await new Promise((ok,ko)=>{im.onload=ok;im.onerror=()=>ko(Error("No se pudo dibujar la ilustración local"));im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)});return im;
 }
-async function svgimg(p){const w=MODE==="yt"?1280:1080,h=MODE==="yt"?720:1920,seed=hashKey(p),n=parseInt(seed,36)||7;
- const ocean=/mar|barco|naufrag|iceberg|oc[eé]ano|agua|submarin|ocean|ship|sea|boat|submarine|sinking/i.test(p),space=/espacio|planeta|luna|estrella|universo|astronaut|space|planet|moon|star|universe/i.test(p),animal=/animal|tibur[oó]n|pulpo|le[oó]n|oso|serpiente|ballena|gato|perro|shark|octopus|lion|bear|snake|whale|cat|dog|wolf|eagle/i.test(p),
- bg=ocean?'#073b70':space?'#090d38':animal?'#164d38':'#17265d',accent=['#fecb08','#ff6b35','#31d4e8','#f56cae'][n%4];
- let subject=ocean?`<path d="M180 ${h*.57} Q${w*.5} ${h*.68} ${w-150} ${h*.55} L${w*.82} ${h*.72} Q${w*.5} ${h*.82} ${w*.18} ${h*.72}Z" fill="#e9f4ff"/><path d="M0 ${h*.72} Q${w*.2} ${h*.65} ${w*.4} ${h*.73} T${w} ${h*.72} V${h} H0Z" fill="#087bb5"/><path d="M${w*.48} ${h*.28} l${w*.17} ${h*.27} h-${w*.34}Z" fill="#d9f4ff" stroke="#fff" stroke-width="18"/>`:space?`<circle cx="${w*.5}" cy="${h*.48}" r="${w*.22}" fill="${accent}" stroke="#fff" stroke-width="18"/><ellipse cx="${w*.5}" cy="${h*.48}" rx="${w*.36}" ry="${h*.1}" fill="none" stroke="#8be9ff" stroke-width="24" transform="rotate(-22 ${w*.5} ${h*.48})"/><circle cx="${w*.35}" cy="${h*.27}" r="22" fill="#fff"/>`:animal?`<circle cx="${w*.5}" cy="${h*.47}" r="${w*.2}" fill="${accent}" stroke="#fff" stroke-width="18"/><circle cx="${w*.42}" cy="${h*.43}" r="18" fill="#10152e"/><circle cx="${w*.58}" cy="${h*.43}" r="18" fill="#10152e"/><path d="M${w*.43} ${h*.55} Q${w*.5} ${h*.62} ${w*.57} ${h*.55}" fill="none" stroke="#10152e" stroke-width="16" stroke-linecap="round"/><path d="M${w*.34} ${h*.32} l-${w*.08} -${h*.13} l${w*.17} ${h*.06} M${w*.66} ${h*.32} l${w*.08} -${h*.13} l-${w*.17} ${h*.06}" fill="${accent}" stroke="#fff" stroke-width="14"/>`:`<rect x="${w*.29}" y="${h*.3}" width="${w*.42}" height="${h*.4}" rx="48" fill="${accent}" stroke="#fff" stroke-width="18"/><circle cx="${w*.43}" cy="${h*.43}" r="16" fill="#10152e"/><circle cx="${w*.57}" cy="${h*.43}" r="16" fill="#10152e"/><path d="M${w*.42} ${h*.57} Q${w*.5} ${h*.64} ${w*.58} ${h*.57}" fill="none" stroke="#10152e" stroke-width="14" stroke-linecap="round"/>`;
- const dots=Array.from({length:18},(_,i)=>{const x=(i*173+n*29)%w,y=(i*307+n*41)%h,r=8+(i%4)*5;return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".55"/>`}).join('');
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${bg}"/><stop offset="1" stop-color="#01020f"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w*.5}" cy="${h*.46}" r="${w*.36}" fill="${accent}" opacity=".12"/>${dots}${subject}<path d="M0 ${h*.88} Q${w*.5} ${h*.78} ${w} ${h*.88}" stroke="${accent}" stroke-width="14" fill="none" opacity=".8"/></svg>`;
- const im=new Image(w,h);await new Promise((ok,ko)=>{im.onload=ok;im.onerror=()=>ko(Error("SVG local"));im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)});return im}
-async function sceneImg(p){
- // Cada escena intenta generar su propia imagen. Un fallo puntual no desactiva
- // Pollinations para todas las escenas siguientes.
- let im=await pimg(p);
- if(!im){FB++;try{im=await svgimg(p)}catch(e){im=null}}
- return im
-}
+async function sceneImg(p,index){try{return await svgimg(p,index)}catch(e){FB++;return null}}
 function audioDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open("don-curioso-audio",1);q.onupgradeneeded=()=>q.result.createObjectStore("voices");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
 async function voiceGet(key){try{const db=await audioDb();return await new Promise((resolve,reject)=>{const q=db.transaction("voices").objectStore("voices").get(key);q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error)})}catch(e){return null}}
 async function voiceSet(key,value){try{const db=await audioDb();await new Promise((resolve,reject)=>{const q=db.transaction("voices","readwrite").objectStore("voices").put(value,key);q.onsuccess=resolve;q.onerror=()=>reject(q.error)})}catch(e){}}
@@ -196,14 +200,10 @@ async function run(prev,ch){if(busy)return;const tema=prev?prev.tema:$("tema").v
  try{st("1/4 · Escribiendo el guion…");const d=await ask(MODE==="quiz"?P.quiz(tema,prev,ch):P[MODE](tema),.7,"script");d.parte=prev?prev.parte+1:1;
   if(MODE!=="quiz"&&false){st("2/4 · Verificando los datos (llamada adicional)…");const v=await ask(`Eres un verificador de datos riguroso. Revisa cada afirmación factual de este guion (cifras, fechas, récords, explicaciones). Mantén lo bien documentado; si algo es dudoso, exagerado o un mito, sustitúyelo por una formulación correcta y prudente o elimínalo. No añadas datos nuevos y conserva el JSON exacto, incluidos los capítulos.\n${JSON.stringify(d)}`,.5,"verification");if(v.escenas&&v.escenas.length===d.escenas.length)d.escenas=v.escenas}
   DOWN=false;FB=0;IMGERR="";const E=d.escenas;
-   // AI Horde es comunitario y lento: generar una imagen nueva cada 5 escenas.
-   // Las escenas intermedias reutilizan la imagen, pero mantienen su propio movimiento,
-   // rótulos y ritmo de montaje. Así se reducen drásticamente las peticiones y la espera.
-   const imageEvery=5;let lastImage=null;
+   // Todas las escenas se ilustran localmente: no hay peticiones de red ni colas.
    for(let i=0;i<E.length;i++){
-     if(i%imageEvery===0){st(`3/4 · Generando imagen ${Math.floor(i/imageEvery)+1}/${Math.ceil(E.length/imageEvery)}…`);lastImage=await sceneImg(imgPrompt(d,E[i]));}
-     else st(`3/4 · Montando escena ${i+1}/${E.length}…`);
-     E[i].im=lastImage;
+     if(i%4===0)st(`3/4 · Dibujando escenas ${i+1}/${E.length}…`);
+     E[i].im=await sceneImg(imgPrompt(d,E[i]),i);
    }
   st("4/4 · Poniendo la voz…");const buf=await voz(E.map(e=>e.texto).join("\n"));
   build(d,buf);let post;const N=d.parte;
@@ -211,7 +211,7 @@ async function run(prev,ch){if(busy)return;const tema=prev?prev.tema:$("tema").v
   else post=`${d.descripcion}\n\n${d.hashtags.slice(0,5).join(" ")}\n\n🏷️ Al publicar, activa la etiqueta «Contenido generado por IA».`;
   $("post").value=post;const ent={id:Date.now(),fecha:new Date().toLocaleDateString("es-ES",{day:"numeric",month:"short"}),modo:MODE,tema:tema||d.resumen.split(".")[0],titulo:d.titulo,post};
   if(MODE==="quiz"){Object.assign(ent,{parte:N,resumen:d.resumen,opciones:d.opciones});S.q={p:d.pregunta,o:d.opciones}}
-  addH(ent);$("out").hidden=false;cv.style.display="";$("pv").hidden=$("rec").hidden=false;draw(0);if(MODE==="quiz")showCont(ent);st(S.total>(yt?600:95)?"Ojo: el vídeo es más largo de lo previsto.":(FB?`No se pudo generar alguna imagen con AI Horde (${IMGERR}); he usado las ilustraciones de respaldo. `:"")+"¡Listo! Míralo y pulsa «Grabar vídeo».")}
+  addH(ent);$("out").hidden=false;cv.style.display="";$("pv").hidden=$("rec").hidden=false;draw(0);if(MODE==="quiz")showCont(ent);st(S.total>(yt?600:95)?"Ojo: el vídeo es más largo de lo previsto.":"¡Listo! Míralo y pulsa «Grabar vídeo».")}
  catch(e){st("Algo falló: "+e.message,1)}busy=false;$("gen").disabled=false}
 $("gen").onclick=()=>run();
 function speech(buf){const d=buf.getChannelData(0),sr=buf.sampleRate,w=Math.round(sr*.02),n=Math.floor(d.length/w),r=new Float32Array(n);let mx=0;
