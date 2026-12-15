@@ -25,7 +25,7 @@ details summary{cursor:pointer;font-weight:600}.h{display:flex;justify-content:s
 <details class="card" id="cfg"><summary>⚙️ Claves (solo la primera vez)</summary>
 <p class="s" style="margin-top:8px">Clave gratis de Gemini: aistudio.google.com → «Get API key». Se guarda solo en este navegador.</p>
 <input id="kg" type="password" placeholder="Clave de Gemini" autocomplete="off">
-<input id="kh" type="password" placeholder="Clave AI Horde (opcional, cuenta gratuita)" autocomplete="off"><p class="s">Las imágenes se generan gratis con AI Horde. No necesitas registrarte ni introducir tarjeta: sin clave se usa el acceso anónimo. Una clave gratuita de AI Horde puede mejorar la prioridad en la cola.</p>
+<input id="kh" type="password" placeholder="Clave AI Horde (opcional, cuenta gratuita)" autocomplete="off"><p class="s">Las imágenes se generan gratis con AI Horde en resolución optimizada para el acceso anónimo. No necesitas registrarte ni introducir tarjeta. Una cuenta gratuita puede mejorar la prioridad, pero no es necesaria.</p>
 <select id="dur"><option value="long">Duración: más de 1 minuto (monetizable en TikTok)</option><option value="short">Duración: corto (unos 50 s)</option></select>
 <select id="vz"><option value="Orus">Voz masculina firme</option><option value="Charon">Voz masculina grave</option><option value="Puck">Voz masculina alegre</option><option value="Kore">Voz femenina</option></select>
 <p class="usage-note">La clave se guarda en este navegador y se envía directamente a Google desde la app. No la compartas ni publiques el archivo con tu clave guardada.</p>
@@ -117,16 +117,18 @@ async function pimg(p){
   // AI Horde es gratuito y no requiere clave: el modo anónimo usa la clave pública.
   // Una clave personal gratuita de AI Horde mejora la prioridad, pero es opcional.
   const key=$("kh").value.trim()||"0000000000";
-  const portrait=MODE!=="yt",width=portrait?512:896,height=portrait?896:512;
+  // Mantener la carga dentro del tramo gratuito para usuarios anónimos.
+  // 320x576 (vertical) y 576x320 (horizontal), con pocos pasos.
+  const portrait=MODE!=="yt",width=portrait?320:576,height=portrait?576:320;
   const headers={"Content-Type":"application/json","apikey":key,"Client-Agent":"SoyDonCurioso:1.0:browser-app"};
   try{
     const submit=await fetch("https://aihorde.net/api/v2/generate/async",{
       method:"POST",headers,
       body:JSON.stringify({
         prompt:p,
-        params:{width,height,steps:20,n:1,cfg_scale:6.5},
+        params:{width,height,steps:10,n:1,cfg_scale:5},
         nsfw:false,censor_nsfw:true,slow_workers:true,extra_slow_workers:true,
-        validated_backends:true,r2:false,shared:false
+        allow_downgrade:true,r2:false,shared:false
       })
     });
     const submitted=await submit.json().catch(()=>({}));
