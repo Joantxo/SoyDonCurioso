@@ -160,10 +160,10 @@ async function run(prev,ch){if(busy)return;const tema=prev?prev.tema:$("tema").v
     if(!E[i].im)throw Error(`No se pudo generar la imagen ${i+1}. No usaré dibujos de respaldo de baja calidad.`);
     if(i<E.length-1)await wait(1500);
   }
-  st("4/4 · Generando y sincronizando la voz por escenas…");
-  const sceneBuffers=[];
-  for(let i=0;i<E.length;i++){st(`4/4 · Voz y subtítulos ${i+1}/${E.length}…`);sceneBuffers.push(await voz(E[i].texto));}
-  build(d,sceneBuffers);let post;const N=d.parte;
+  st("4/4 · Generando la narración completa en una sola petición…");
+  const narration=E.map(e=>e.texto).join("\n\n");
+  const voiceBuffer=await voz(narration);
+  build(d,voiceBuffer);let post;const N=d.parte;
   if(MODE==="yt"){const f=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");post=`TÍTULO:\n${d.titulo}\n\nDESCRIPCIÓN:\n${d.descripcion}\n\nCAPÍTULOS:\n${E.filter(e=>e.capitulo).map(e=>f(e.start)+" "+e.capitulo).join("\n")}\n\nMINIATURA:\n${d.miniatura}\n\n${d.hashtags.slice(0,3).join(" ")}`}
   else post=`${d.descripcion}\n\n${d.hashtags.slice(0,5).join(" ")}\n\n🏷️ Al publicar, activa la etiqueta «Contenido generado por IA».`;
   $("post").value=post;const ent={id:Date.now(),fecha:new Date().toLocaleDateString("es-ES",{day:"numeric",month:"short"}),modo:MODE,tema:tema||d.resumen.split(".")[0],titulo:d.titulo,post};
@@ -175,11 +175,14 @@ function speech(buf){const d=buf.getChannelData(0),sr=buf.sampleRate,w=Math.roun
  for(let i=0;i<n;i++){let q=0;for(let j=0;j<w;j+=4){const v=d[i*w+j];q+=v*v}r[i]=Math.sqrt(q/(w/4));if(r[i]>mx)mx=r[i]}
  const th=mx*.05,v=[];let a=-1,gap=0;for(let i=0;i<n;i++){if(r[i]>th){if(a<0)a=i;gap=0}else if(a>=0){gap++;if(gap>6){v.push([a*.02,(i-gap+1)*.02]);a=-1;gap=0}}}
  if(a>=0)v.push([a*.02,(n-gap)*.02]);return v.length?v:[[0,buf.duration]]}
-function build(d,sceneBuffers){
- const E=d.escenas,hold=MODE==="quiz"?5.5:.5,sr=sceneBuffers[0]?.sampleRate||24000;
- const totalSamples=sceneBuffers.reduce((n,b)=>n+b.length,0),joined=AC.createBuffer(1,totalSamples,sr),channel=joined.getChannelData(0);
- let offset=0;const captions=[];
- E.forEach((e,i)=>{const b=sceneBuffers[i],start=offset/sr,end=(offset+b.length)/sr;e.start=start;e.dur=end-start;captions.push({text:e.texto,a:start,b:end});channel.set(b.getChannelData(0),offset);offset+=b.length});
+function build(d,voiceBuffer){
+ const E=d.escenas,hold=MODE==="quiz"?5.5:.5,sr=voiceBuffer.sampleRate;
+ const joined=voiceBuffer,captions=[];
+ // Una sola llamada TTS para todo el guion. Repartimos la duración entre escenas
+ // según su longitud de texto para evitar varias peticiones por vídeo.
+ const weights=E.map(e=>Math.max(1,(e.texto||"").trim().length)),sum=weights.reduce((a,b)=>a+b,0);
+ let elapsed=0;
+ E.forEach((e,i)=>{const start=elapsed,end=i===E.length-1?joined.duration:elapsed+joined.duration*weights[i]/sum;e.start=start;e.dur=end-start;captions.push({text:e.texto,a:start,b:end});elapsed=end});
  S={titulo:d.titulo,E,buf:joined,captions,hold,total:joined.duration+hold,end:joined.duration};
 }
 function wrap(t,max,f){cx.font=f;const ws=t.split(" "),ls=[];let l="";ws.forEach(w=>{if(cx.measureText(l+" "+w).width>max&&l){ls.push(l);l=w}else l=l?l+" "+w:w});ls.push(l);return ls}
