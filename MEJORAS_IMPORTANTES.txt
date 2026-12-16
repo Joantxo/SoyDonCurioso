@@ -1,0 +1,17 @@
+DON CURIOSO - VERSION CON PROTECCION DE CREDITOS
+
+Esta versión conserva el Worker de Cloudflare que ya tienes. NO crees otro Worker ni cambies su código.
+
+Cambios:
+1. Antes de generar imágenes y voz aparece una revisión del guion completo. Si cancelas, no se solicitan imágenes ni voz.
+2. Cada imagen generada correctamente se guarda como Blob en IndexedDB (almacenamiento persistente del navegador) durante 30 días, identificada por su prompt exacto.
+3. Si repites una generación con el mismo prompt, se recupera la imagen guardada y no se vuelve a llamar a Cloudflare.
+4. Los errores 429 de cuota se detienen inmediatamente, sin reintentos inútiles.
+5. La voz ya tenía caché persistente en IndexedDB y se conserva.
+
+Importante:
+- El primer vídeo nuevo sí necesita generar sus imágenes y voz.
+- Cambiar completamente el guion puede generar prompts nuevos y consumir nuevas imágenes.
+- La caché está en el navegador/dispositivo donde se generó; no se comparte automáticamente entre dispositivos ni navegadores.
+- Esta versión no puede recuperar los créditos que Cloudflare ya haya consumido.
+- Validación realizada: comprobación sintáctica del JavaScript y revisión de los cambios. No se ha podido probar una generación real contra tu cuenta de Cloudflare porque la cuota del día ya estaba agotada.
